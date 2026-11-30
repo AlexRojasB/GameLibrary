@@ -2,9 +2,11 @@ name: CI validation
 
 on:
   pull_request:
-    branches: [dev, main]
+    branches: [dev, main, qa]
   push:
     branches: [dev, main]
+  # Reused by deploy-qa.yml as the gate before any QA deployment.
+  workflow_call:
 
 # No deployments, environment bindings, secrets, OIDC or write-scoped token.
 permissions:

@@ -1,0 +1,167 @@
+name: Deploy QA
+
+# Every push (merge) to `qa` deploys that exact commit to the EXISTING QA
+# services only: Railway API, then the Vercel frontend alias. Neon migrations and
+# Supabase settings stay manual. Production is never targeted.
+on:
+  push:
+    branches: [qa]
+  workflow_dispatch:
+    inputs:
+      migrations_applied:
+        description: 'New EF migrations in this release were applied to the QA database manually'
+        type: boolean
+        default: false
+      force_backend:
+        description: 'Redeploy the backend even if no backend files changed'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-qa
+  cancel-in-progress: false
+
+env:
+  QA_API_URL: https://game-library-qa-api-qa.up.railway.app
+  QA_WEB_ALIAS: game-library-qa-web.vercel.app
+  # Existing QA resources (non-secret identifiers, see docs/deployment).
+  RAILWAY_SERVICE_ID: a71ae868-726b-4f7a-8910-09c1887140c1
+  VERCEL_ORG_ID: team_06vOR8VzjmIVJfhtgodwg1wL
+  VERCEL_PROJECT_ID: prj_gBLe18G6bC37dxQWiJk4pjDrSrzK
+  RAILWAY_CLI: '@railway/cli@5.74.0'
+  VERCEL_CLI: 'vercel@65.14.0'
+
+jobs:
+  ci:
+    name: ci
+    if: github.ref == 'refs/heads/qa'
+    uses: ./.github/workflows/ci.yml
+
+  plan:
+    name: plan
+    if: github.ref == 'refs/heads/qa'
+    runs-on: ubuntu-24.04
+    outputs:
+      backend: ${{ steps.scope.outputs.backend }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detect migrations and backend scope
+        id: scope
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+          MIGRATIONS_APPLIED: ${{ inputs.migrations_applied }}
+          FORCE_BACKEND: ${{ inputs.force_backend }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "push" ] && [ -n "$BEFORE" ] && ! [[ "$BEFORE" =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            base="$BEFORE"
+          else
+            echo "::error::No previous qa commit to compare against. Re-run with workflow_dispatch after reviewing migrations."
+            [ "$EVENT" = "workflow_dispatch" ] || exit 1
+            base=""
+          fi
+          if [ -n "$base" ]; then
+            changed=$(git diff --name-only "$base" "$GITHUB_SHA")
+          else
+            changed=""
+          fi
+          echo "Changed files since $base:"; echo "$changed"
+          migrations=$(echo "$changed" | grep -E '^src/backend/GameLibrary.Core/Data/Migrations/' | grep -v 'ModelSnapshot' || true)
+          if [ -n "$migrations" ] && [ "$MIGRATIONS_APPLIED" != "true" ]; then
+            echo "::error::This release adds EF migrations. Apply them to the QA database manually (reviewed, with owner approval), then run this workflow with migrations_applied=true."
+            echo "$migrations"
+            exit 1
+          fi
+          if [ "$FORCE_BACKEND" = "true" ] || [ -z "$base" ] || echo "$changed" | grep -qE '^(src/backend/|deploy/qa/|tools/cover-native/)'; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  backend:
+    name: deploy backend (Railway)
+    needs: [ci, plan]
+    if: needs.plan.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    environment: qa
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.15.0'
+      - name: Deploy this commit to the existing QA service
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$RAILWAY_TOKEN" || { echo "::error::RAILWAY_TOKEN secret (QA project token) is missing"; exit 1; }
+          npx --yes "$RAILWAY_CLI" up --ci --service "$RAILWAY_SERVICE_ID" --message "qa ${GITHUB_SHA}"
+      - name: Wait for QA API health
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS "$QA_API_URL/health" >/dev/null; then echo "healthy"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::QA API did not become healthy"; exit 1
+
+  frontend:
+    name: deploy frontend (Vercel)
+    needs: [ci, plan, backend]
+    if: ${{ !cancelled() && needs.ci.result == 'success' && needs.plan.result == 'success' && (needs.backend.result == 'success' || needs.backend.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    environment: qa
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.15.0'
+      - name: Build on Vercel without moving the QA alias
+        id: deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$VERCEL_TOKEN" || { echo "::error::VERCEL_TOKEN secret is missing"; exit 1; }
+          tree=$(git rev-parse "$GITHUB_SHA^{tree}")
+          url=$(npx --yes "$VERCEL_CLI" deploy --prod --skip-domain --yes --token "$VERCEL_TOKEN" \
+            --meta releaseCommit="$GITHUB_SHA" --meta releaseTree="$tree" --meta releaseSource=github-actions)
+          echo "Deployment: $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Promote only the QA alias, verify, roll back on failure
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          prev=$(npx --yes "$VERCEL_CLI" inspect "$QA_WEB_ALIAS" --token "$VERCEL_TOKEN" 2>&1 | grep -oE 'dpl_[A-Za-z0-9]+' | head -1 || true)
+          echo "Previous QA deployment: ${prev:-unknown}"
+          npx --yes "$VERCEL_CLI" alias set "$URL" "$QA_WEB_ALIAS" --token "$VERCEL_TOKEN"
+          ok=true
+          curl -fsS "https://$QA_WEB_ALIAS/" > index.html || ok=false
+          main=$(grep -oE 'main-[A-Z0-9]+\.js' index.html | head -1 || true)
+          if [ -n "$main" ]; then curl -fsS "https://$QA_WEB_ALIAS/$main" > main.js || ok=false; else ok=false; fi
+          grep -q 'game-library-qa-api-qa.up.railway.app' main.js 2>/dev/null || ok=false
+          if grep -q 'iramzxpjbnldhebykzhx' main.js 2>/dev/null; then ok=false; fi
+          curl -fsSI "https://$QA_WEB_ALIAS/ngsw.json" | grep -i '^cache-control' || ok=false
+          if [ "$ok" != true ]; then
+            echo "::error::Served QA bundle failed checks (QA API origin, no dev Supabase project, ngsw headers)."
+            if [ -n "$prev" ]; then
+              npx --yes "$VERCEL_CLI" alias set "$prev" "$QA_WEB_ALIAS" --token "$VERCEL_TOKEN"
+              echo "Alias rolled back to $prev"
+            fi
+            exit 1
+          fi
+          echo "QA serves $main from $URL (commit $GITHUB_SHA)."
