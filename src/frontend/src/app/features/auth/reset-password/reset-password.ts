@@ -3,10 +3,11 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { Router, RouterLink } from '@angular/router';
 
 import { PASSWORD_RECOVERY_CLIENT, RECOVERY_CODE } from '../../../core/auth/password-recovery-client';
+import { PasswordVisibilityIcon } from '../password-visibility-icon';
 
 @Component({
   selector: 'app-reset-password',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, PasswordVisibilityIcon],
   templateUrl: './reset-password.html',
   styleUrl: '../login/login.scss',
 })
@@ -114,7 +115,7 @@ export class ResetPassword {
       // or may have changed while recovery was in flight.
       await this.closeRecoverySession();
       if (this.destroyed) return;
-      await this.router.navigateByUrl('/login', { replaceUrl: true, state: { passwordResetComplete: true } });
+      await this.router.navigateByUrl('/login', { replaceUrl: true, info: 'passwordResetComplete' });
     } catch {
       if (!this.destroyed) this.error.set('Password updated, but recovery sign-out reported an error. Retry to confirm the recovery session has ended.');
     }
