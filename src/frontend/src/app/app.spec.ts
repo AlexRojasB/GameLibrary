@@ -22,17 +22,17 @@ describe('App', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('keeps one stable outlet while entering public recovery routes', async () => {
+  it('keeps one stable outlet while entering public authentication routes', async () => {
     const router = TestBed.inject(Router);
     router.resetConfig([
-      { path: 'forgot-password', component: RouteStub },
-      { path: 'reset-password', component: RouteStub },
+      { path: 'login', component: RouteStub },
+      { path: 'register', component: RouteStub },
     ]);
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     const outlet = element.querySelector('router-outlet');
-    for (const path of ['/forgot-password', '/reset-password']) {
+    for (const path of ['/login', '/register']) {
       await router.navigateByUrl(path);
       await fixture.whenStable();
       fixture.detectChanges();

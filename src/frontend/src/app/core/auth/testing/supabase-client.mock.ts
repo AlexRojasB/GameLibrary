@@ -27,9 +27,6 @@ export interface MockSupabaseAuth {
   signInWithPassword: ReturnType<typeof vi.fn>;
   signUp: ReturnType<typeof vi.fn>;
   signOut: ReturnType<typeof vi.fn>;
-  resetPasswordForEmail: ReturnType<typeof vi.fn>;
-  exchangeCodeForSession: ReturnType<typeof vi.fn>;
-  updateUser: ReturnType<typeof vi.fn>;
 }
 
 export function createMockSupabase(initialSession: Session | null = null): {
@@ -51,9 +48,6 @@ export function createMockSupabase(initialSession: Session | null = null): {
     signInWithPassword: vi.fn(),
     signUp: vi.fn(),
     signOut: vi.fn(),
-    resetPasswordForEmail: vi.fn(),
-    exchangeCodeForSession: vi.fn(),
-    updateUser: vi.fn(),
   };
 
   return {

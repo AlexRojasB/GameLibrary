@@ -11,7 +11,7 @@ import { createMockSupabase, createTestSession } from './testing/supabase-client
 class DummyComponent {}
 
 describe('route guards', () => {
-  it('shows recovery completion on Sign in without changing a normal authenticated session', async () => {
+  it('ignores former recovery completion state without changing a normal session', async () => {
     const session = createTestSession();
     const mock = createMockSupabase(session);
     TestBed.configureTestingModule({ providers: [provideRouter([
@@ -21,11 +21,11 @@ describe('route guards', () => {
     ]), { provide: SUPABASE_CLIENT, useValue: mock.client }] });
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/login', { state: { passwordResetComplete: true } });
-    expect(router.url).toBe('/login');
+    expect(router.url).toBe('/');
     expect(TestBed.inject(AuthService).session()).toBe(session);
     expect(mock.auth.signOut).not.toHaveBeenCalled();
     await router.navigateByUrl('/register', { state: { passwordResetComplete: true } });
-    expect(router.url).toBe('/'); // The presentation exception is not a general guard bypass.
+    expect(router.url).toBe('/');
   });
 
   it('authGuard redirects an unauthenticated user to /login', async () => {
