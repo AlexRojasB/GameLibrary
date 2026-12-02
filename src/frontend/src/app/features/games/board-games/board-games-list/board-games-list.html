@@ -6,19 +6,34 @@
     <app-back-button fallback="/manage" />
   </header>
 
+  <div class="board-games__search surface-card">
+    <label for="board-games-search">Search board games</label>
+    <div class="board-games__search-controls">
+      <input #searchInput id="board-games-search" type="search" placeholder="Search by game name"
+        [value]="search()" (input)="onSearch($any($event.target).value)" />
+      <button type="button" class="button button--secondary" [disabled]="search().length === 0"
+        (click)="clearSearch(searchInput)">Clear search</button>
+    </div>
+  </div>
+
   @if (loading()) {
-    <p class="board-games__status">Loading…</p>
+    <p class="board-games__status" role="status">Loading…</p>
   } @else if (loadError()) {
     <p class="board-games__error" role="alert">Unable to load your board games.</p>
     <button type="button" class="button button--secondary" (click)="load()">Try again</button>
   } @else if (boardGames().length === 0) {
     <div class="board-games__empty surface-card">
-      <p class="board-games__status">No board games yet.</p>
-      <button type="button" class="button button--primary" (click)="openCreate()">Add your first board game</button>
+      @if (search().trim()) {
+        <p class="board-games__status" role="status">No board games match your search. Try another title or clear the search.</p>
+        <button type="button" class="button button--primary" (click)="openCreate()">Add board game</button>
+      } @else {
+        <p class="board-games__status">No board games yet.</p>
+        <button type="button" class="button button--primary" (click)="openCreate()">Add your first board game</button>
+      }
     </div>
   } @else {
     <div class="board-games__toolbar">
-      <p>{{ boardGames().length }} board game{{ boardGames().length === 1 ? '' : 's' }}</p>
+      <p role="status">{{ boardGames().length }} board game{{ boardGames().length === 1 ? '' : 's' }}{{ search().trim() ? ' found' : '' }}</p>
       <button type="button" class="button button--primary" (click)="openCreate()">Add board game</button>
     </div>
     <ul class="board-games__list">
@@ -45,7 +60,7 @@
             }
           </div>
           <div class="board-games__item-actions">
-            <button type="button" class="button button--secondary" (click)="openEdit(game)">Edit</button>
+            <button type="button" class="button button--secondary" [attr.data-edit-game-id]="game.id" (click)="openEdit(game)">Edit</button>
             <button type="button" class="button button--danger" (click)="onDelete(game)">Delete</button>
           </div>
         </li>

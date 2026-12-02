@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
+import { afterNextRender, Component, DestroyRef, effect, ElementRef, inject, Injector, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { BackButton } from '../../../shared/back-button/back-button';
@@ -18,6 +18,7 @@ import { VideoGameForm } from '../video-game-form/video-game-form';
 import { CoverSave, metadataChanged } from '../covers/cover-save';
 import { CoverUploadsService } from '../covers/cover-uploads.service';
 import { CoverImage } from '../cover-image/cover-image';
+import { readEditRequest } from '../edit-request';
 
 @Component({
   selector: 'app-video-games-list',
@@ -34,9 +35,12 @@ export class VideoGamesList {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly coverSave = inject(CoverSave);
   private readonly coverUploads = inject(CoverUploadsService);
   private loadGeneration = 0;
+  private requestedEditId = readEditRequest(this.router);
 
   protected readonly loading = signal(true);
   protected readonly search = signal('');
@@ -57,6 +61,7 @@ export class VideoGamesList {
         account = current;
         untracked(() => {
           ++this.loadGeneration;
+          this.requestedEditId = null;
           this.closeForm();
           this.videoGames.set([]);
           this.search.set('');
@@ -85,6 +90,7 @@ export class VideoGamesList {
         if (generation !== this.loadGeneration || account !== this.coverSave.account()) return;
         this.videoGames.set(games);
         this.loading.set(false);
+        this.openRequestedEdit(games);
       },
       error: (error: HttpErrorResponse) => {
         if (generation !== this.loadGeneration || account !== this.coverSave.account()) return;
@@ -208,6 +214,27 @@ export class VideoGamesList {
       return '1 player';
     }
     return `${game.minimumPlayers}-${game.maximumPlayers} players`;
+  }
+
+  // Library's Edit lands here with the game to open, see edit-request.ts.
+  private openRequestedEdit(games: VideoGame[]): void {
+    const id = this.requestedEditId;
+    if (id === null) return;
+    this.requestedEditId = null;
+    const game = games.find((item) => item.id === id);
+    if (!game) {
+      this.notice.set('This video game no longer exists.');
+      return;
+    }
+    afterNextRender(() => {
+      if (this.formOpen() || !this.videoGames().includes(game)) return;
+      const button = [...this.host.nativeElement.querySelectorAll<HTMLElement>('[data-edit-game-id]')]
+        .find((element) => element.dataset['editGameId'] === id);
+      button?.scrollIntoView?.({ block: 'center' });
+      // Focus first so closing the editor returns focus to this game's card.
+      button?.focus();
+      this.openEdit(game);
+    }, { injector: this.injector });
   }
 
   private genreName(id: string): string {

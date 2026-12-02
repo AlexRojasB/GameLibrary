@@ -130,6 +130,45 @@ describe('BoardGamesList', () => {
     expect(text).toContain('No board games yet');
   });
 
+  it('searches board games on the server by title and clears back to the full list', async () => {
+    listRequest(httpMock).flush([catan, soloGame]);
+    fixture.detectChanges();
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#board-games-search')!;
+    expect(input.labels?.[0].textContent).toBe('Search board games');
+    input.value = '  cAt  ';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const search = httpMock.expectOne((request) => request.method === 'GET' && request.url.endsWith('/library')
+      && request.params.get('search') === 'cAt' && request.params.get('gameType') === 'BoardGame'
+      && request.params.get('sort') === 'NameAsc');
+    search.flush([{ ...catan, gameType: 'BoardGame', isExcludedFromPicker: false, platformIds: [], genreIds: [],
+      gameStatus: null, progressPercentage: null }]);
+    fixture.detectChanges();
+    const names = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.board-games__item strong')].map((item) => item.textContent);
+    expect(names).toEqual(['Catan']);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('1 board game found');
+
+    // The Library result must carry everything the edit form needs.
+    fixture.componentInstance.openEdit(fixture.componentInstance['boardGames']()[0]);
+    expect(fixture.componentInstance['editingGame']()).toMatchObject({ id: '1', minimumPlayers: 3, maximumPlayers: 4, interactionType: 'Cooperative', notes: 'Trading' });
+    fixture.componentInstance.closeForm();
+
+    input.value = 'missing';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    httpMock.expectOne((request) => request.url.endsWith('/library') && request.params.get('search') === 'missing').flush([]);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('No board games match your search');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('No board games yet');
+
+    buttonByText(fixture, 'Clear search').click();
+    expect(document.activeElement).toBe(input);
+    listRequest(httpMock).flush([catan, soloGame]);
+    fixture.detectChanges();
+    expect(input.value).toBe('');
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.board-games__item')).toHaveLength(2);
+  });
+
   it('renders the returned board games with player range, duration, and interaction type', async () => {
     listRequest(httpMock).flush([catan]);
     await fixture.whenStable();
