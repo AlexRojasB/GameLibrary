@@ -1069,6 +1069,129 @@ public sealed class SteamEndpointTests : IClassFixture<SteamTestFactory>, IAsync
         Assert.Empty(_factory.FakeSteam.ArtLookups);
     }
 
+    #region Steam genres (spec 030) and playtime display data (GL-26)
+
+    private static readonly Guid ActionGenre = GenresCatalog.All.Single(g => g.Name == "Action").Id;
+    private static readonly Guid StrategyGenre = GenresCatalog.All.Single(g => g.Name == "Strategy").Id;
+    private static readonly Guid PuzzleGenre = GenresCatalog.All.Single(g => g.Name == "Puzzle").Id;
+
+    [Fact]
+    public async Task Import_assigns_mapped_steam_genres_and_ignores_non_genre_labels()
+    {
+        var sub = NewSub();
+        await LinkSteamAccount(sub);
+        _factory.FakeSteam.SetOwnedGames([new SteamOwnedGame(570, "Dota 2", 123, null, null)]);
+        _factory.FakeSteam.StoreGenres = _ => [new("1", "Action"), new("2", "Strategy"), new("37", "Free to Play"), new("23", "Indie")];
+        var client = ClientFor(sub);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/steam/library/import", new { steamAppIds = new long[] { 570 } })).StatusCode);
+
+        Assert.Equal(new[] { ActionGenre, StrategyGenre }.Order(), (await SingleGenresAsync(sub)).Order());
+    }
+
+    [Fact]
+    public async Task Import_with_unknown_or_unmapped_genres_leaves_genres_empty_and_sync_fills_later()
+    {
+        var sub = NewSub();
+        await LinkSteamAccount(sub);
+        _factory.FakeSteam.SetOwnedGames([new SteamOwnedGame(570, "Dota 2", 123, null, null)]);
+        _factory.FakeSteam.StoreGenres = _ => null;
+        var client = ClientFor(sub);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/steam/library/import", new { steamAppIds = new long[] { 570 } })).StatusCode);
+        Assert.Empty(await SingleGenresAsync(sub));
+
+        _factory.FakeSteam.StoreGenres = _ => [new("4", "Casual"), new("999", "Something new")];
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/steam/library/preview", null)).StatusCode);
+        Assert.Empty(await SingleGenresAsync(sub));
+
+        _factory.FakeSteam.StoreGenres = _ => [new("1", "Action")];
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/steam/library/preview", null)).StatusCode);
+        Assert.Equal([ActionGenre], await SingleGenresAsync(sub));
+    }
+
+    [Fact]
+    public async Task Sync_never_replaces_or_adds_to_genres_the_user_chose()
+    {
+        var sub = NewSub();
+        await LinkSteamAccount(sub);
+        await SeedSteamGameAsync(sub, 570, null);
+        await using (var db = CreateDbContext())
+        {
+            var game = await db.Games.SingleAsync(g => g.LibraryEntry.Library.UserId == sub);
+            db.GameGenres.Add(new GameGenre { GameId = game.Id, GenreId = PuzzleGenre });
+            await db.SaveChangesAsync();
+        }
+        _factory.FakeSteam.SetOwnedGames([new SteamOwnedGame(570, "Dota 2", 123, null, null)]);
+        _factory.FakeSteam.StoreGenres = _ => [new("1", "Action")];
+        var client = ClientFor(sub);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/steam/library/preview", null)).StatusCode);
+
+        Assert.Equal([PuzzleGenre], await SingleGenresAsync(sub));
+        Assert.Empty(_factory.FakeSteam.GenreLookups);
+    }
+
+    [Fact]
+    public async Task Sync_fills_genres_only_in_the_callers_library()
+    {
+        var owner = NewSub();
+        var other = NewSub();
+        await LinkSteamAccount(owner);
+        await LinkSteamAccount(other, AnotherSteamId64);
+        await SeedSteamGameAsync(owner, 570, null);
+        await SeedSteamGameAsync(other, 570, null);
+        _factory.FakeSteam.SetOwnedGames([new SteamOwnedGame(570, "Dota 2", 123, null, null)]);
+        _factory.FakeSteam.StoreGenres = _ => [new("1", "Action")];
+
+        Assert.Equal(HttpStatusCode.OK, (await ClientFor(owner).PostAsync("/steam/library/preview", null)).StatusCode);
+
+        Assert.Equal([ActionGenre], await SingleGenresAsync(owner));
+        Assert.Empty(await SingleGenresAsync(other));
+    }
+
+    [Fact]
+    public async Task Video_game_and_library_responses_expose_steam_playtime_distinguishing_unknown_and_zero()
+    {
+        var sub = NewSub();
+        await LinkSteamAccount(sub);
+        _factory.FakeSteam.SetOwnedGames([
+            new SteamOwnedGame(570, "Dota 2", 0, null, null),
+            new SteamOwnedGame(730, "Counter-Strike 2", null, null, null),
+            new SteamOwnedGame(440, "Team Fortress 2", 754, null, null),
+        ]);
+        var client = ClientFor(sub);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/steam/library/import", new { steamAppIds = new long[] { 570, 730, 440 } })).StatusCode);
+
+        var games = await client.GetFromJsonAsync<JsonElement>("/video-games");
+        var byName = games.EnumerateArray().ToDictionary(g => g.GetProperty("name").GetString()!);
+        Assert.Equal(0, byName["Dota 2"].GetProperty("steamPlaytimeMinutes").GetInt64());
+        Assert.Equal(JsonValueKind.Null, byName["Counter-Strike 2"].GetProperty("steamPlaytimeMinutes").ValueKind);
+        Assert.Equal(730, byName["Counter-Strike 2"].GetProperty("steamAppId").GetInt64());
+        Assert.Equal(754, byName["Team Fortress 2"].GetProperty("steamPlaytimeMinutes").GetInt64());
+
+        // Sync refreshes the stored total; the next read shows the new value.
+        _factory.FakeSteam.SetOwnedGames([
+            new SteamOwnedGame(570, "Dota 2", 90, null, null),
+            new SteamOwnedGame(730, "Counter-Strike 2", null, null, null),
+            new SteamOwnedGame(440, "Team Fortress 2", 800, null, null),
+        ]);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/steam/library/preview", null)).StatusCode);
+
+        var library = await client.GetFromJsonAsync<JsonElement>("/library?search=dota");
+        var dota = Assert.Single(library.EnumerateArray());
+        Assert.Equal(90, dota.GetProperty("steamPlaytimeMinutes").GetInt64());
+        Assert.Equal(570, dota.GetProperty("steamAppId").GetInt64());
+    }
+
+    private async Task<List<Guid>> SingleGenresAsync(string sub)
+    {
+        await using var db = CreateDbContext();
+        return await db.GameGenres.Where(gg => gg.Game.LibraryEntry.Library.UserId == sub).Select(gg => gg.GenreId).ToListAsync();
+    }
+
+    #endregion
+
     private async Task<string?> SingleCoverAsync(string sub)
     {
         await using var db = CreateDbContext();

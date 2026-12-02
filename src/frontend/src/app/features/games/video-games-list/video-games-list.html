@@ -61,6 +61,9 @@
             @if (playerRange(game)) {
               <span>{{ playerRange(game) }}</span>
             }
+            @if (steamPlaytime(game); as playtime) {
+              <span class="steam-playtime">{{ playtime }}</span>
+            }
           </div>
           <div class="video-games__item-actions">
             <button type="button" class="button button--secondary" [attr.data-edit-game-id]="game.id" (click)="openEdit(game)">Edit</button>

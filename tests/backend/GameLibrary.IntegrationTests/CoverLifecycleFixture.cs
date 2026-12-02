@@ -154,4 +154,6 @@ public sealed class CoverLifecycleSteam : ISteamClient
     public Task<IReadOnlyList<SteamOwnedGame>> GetOwnedGamesAsync(SteamOwnedGamesQuery query, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<SteamOwnedGame>>([new(42, "Steam game", Playtime, null, "logo")]);
     public Task<bool?> SteamArtExistsAsync(string steamArtUrl, CancellationToken ct) => Task.FromResult<bool?>(true);
+    public Task<IReadOnlyList<SteamStoreGenre>?> GetStoreGenresAsync(uint appId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<SteamStoreGenre>?>([]);
 }

@@ -14,6 +14,9 @@ public class SteamIntegrationService
     internal const int MaxCoverLookupsPerRequest = 100;
     private const int CoverLookupParallelism = 6;
     private static readonly TimeSpan CoverLookupBudget = TimeSpan.FromSeconds(15);
+    internal const int MaxGenreLookupsPerRequest = 100;
+    private const int GenreLookupParallelism = 4;
+    private static readonly TimeSpan GenreLookupBudget = TimeSpan.FromSeconds(15);
     private readonly GameLibraryDbContext _db;
     private readonly LibraryService _libraries;
     private readonly ISteamClient _steam;
@@ -65,10 +68,15 @@ public class SteamIntegrationService
         var rawGames = await _steam.GetOwnedGamesAsync(new SteamOwnedGamesQuery(account.SteamId64, null), ct);
         var appIds = rawGames.Select(g => g.SteamAppId).Distinct().ToList();
         var coverLookups = await FindEntriesNeedingSteamCoverAsync(account.LibraryId, appIds, ct);
-        var covers = await ResolveSteamCoversAsync(coverLookups, ct);
+        var genreLookups = await FindEntriesNeedingSteamGenresAsync(account.LibraryId, appIds, ct);
+        var coversTask = ResolveSteamCoversAsync(coverLookups, ct);
+        var genresTask = ResolveSteamGenresAsync(genreLookups, ct);
+        await Task.WhenAll(coversTask, genresTask);
+        var covers = await coversTask;
+        var genres = await genresTask;
         await using var transaction = await _db.Database.BeginTransactionAsync(ct);
         await LockLibraryAsync(account.LibraryId, ct);
-        var alreadyImported = await RefreshExistingSteamEntriesAsync(account.LibraryId, appIds, rawGames, covers, ct);
+        var alreadyImported = await RefreshExistingSteamEntriesAsync(account.LibraryId, appIds, rawGames, covers, genres, ct);
         await _db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         var candidates = SteamIntegrationRules.NormalizeCandidates(rawGames, alreadyImported);
@@ -104,12 +112,20 @@ public class SteamIntegrationService
         var coverLookups = returned.Where(appId => !existing.Contains(appId))
             .Concat(await FindEntriesNeedingSteamCoverAsync(account.LibraryId, returned, ct))
             .ToList();
-        var covers = await ResolveSteamCoversAsync(coverLookups, ct);
+        // Genres: new imports first, then existing Steam games that still have none.
+        var genreLookups = returned.Where(appId => !existing.Contains(appId))
+            .Concat(await FindEntriesNeedingSteamGenresAsync(account.LibraryId, returned, ct))
+            .ToList();
+        var coversTask = ResolveSteamCoversAsync(coverLookups, ct);
+        var genresTask = ResolveSteamGenresAsync(genreLookups, ct);
+        await Task.WhenAll(coversTask, genresTask);
+        var covers = await coversTask;
+        var genres = await genresTask;
 
         await using var transaction = await _db.Database.BeginTransactionAsync(ct);
         await LockLibraryAsync(account.LibraryId, ct);
 
-        var alreadyImported = await RefreshExistingSteamEntriesAsync(account.LibraryId, selected, rawGames, covers, ct);
+        var alreadyImported = await RefreshExistingSteamEntriesAsync(account.LibraryId, selected, rawGames, covers, genres, ct);
         invalid.RemoveAll(alreadyImported.Contains);
         unavailable.RemoveAll(alreadyImported.Contains);
         var newCandidates = selected
@@ -162,6 +178,10 @@ public class SteamIntegrationService
             };
 
             game.LibraryEntry = entry;
+            foreach (var genreId in genres.GetValueOrDefault(candidate.SteamAppId) ?? [])
+            {
+                game.GameGenres.Add(new GameGenre { GameId = game.Id, GenreId = genreId });
+            }
             entry.GamePlatforms.Add(new GamePlatform { LibraryEntryId = entry.Id, PlatformId = steamPlatform!.Id });
             _db.Games.Add(game);
             imported.Add(new SteamImportedGame(candidate.SteamAppId, game.Id, candidate.Name));
@@ -197,6 +217,7 @@ public class SteamIntegrationService
         IReadOnlyList<uint> requestedAppIds,
         IReadOnlyList<SteamOwnedGame> rawGames,
         IReadOnlyDictionary<uint, string> covers,
+        IReadOnlyDictionary<uint, IReadOnlyList<Guid>> genres,
         CancellationToken ct)
     {
         var rawByAppId = rawGames
@@ -233,6 +254,13 @@ public class SteamIntegrationService
                     && g.CoverImageUrl == observed && g.CoverUploadId == null)
                     .ExecuteUpdateAsync(setters => setters.SetProperty(g => g.CoverImageUrl, coverUrl), ct);
             }
+
+            // Steam genres only fill a game that has no genres at all; the insert re-checks
+            // that inside the statement, so genres the user picked are never replaced (spec 030).
+            if (genres.TryGetValue(rawGame.SteamAppId, out var genreIds) && genreIds.Count > 0)
+            {
+                await FillEmptyGenresAsync(entry.GameId, genreIds, ct);
+            }
         }
 
         return entries.Select(e => (uint)e.SteamAppId!.Value).ToHashSet();
@@ -248,6 +276,63 @@ public class SteamIntegrationService
 
     private static bool IsUniqueViolation(DbUpdateException ex) =>
         ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+
+    private Task<int> FillEmptyGenresAsync(Guid gameId, IReadOnlyList<Guid> genreIds, CancellationToken ct)
+    {
+        var ids = genreIds.ToArray();
+        return _db.Database.ExecuteSqlInterpolatedAsync($@"
+            INSERT INTO game_genres (game_id, genre_id)
+            SELECT {gameId}, g.id FROM genres g
+            WHERE g.id = ANY({ids})
+              AND NOT EXISTS (SELECT 1 FROM game_genres existing WHERE existing.game_id = {gameId})
+            ON CONFLICT DO NOTHING", ct);
+    }
+
+    // Existing Steam games in this Library with no genres, in random order so a sync that
+    // hits the lookup cap does not keep retrying the same games before the others.
+    private async Task<IReadOnlyList<uint>> FindEntriesNeedingSteamGenresAsync(
+        Guid libraryId, IReadOnlyList<uint> appIds, CancellationToken ct)
+    {
+        if (appIds.Count == 0) return [];
+        var ids = appIds.Select(id => (long)id).ToList();
+        var rows = await _db.LibraryEntries
+            .Where(le => le.LibraryId == libraryId && le.SteamAppId != null && ids.Contains(le.SteamAppId.Value)
+                && le.Game.GameType == GameType.VideoGame && !le.Game.GameGenres.Any())
+            .Select(le => le.SteamAppId!.Value)
+            .ToListAsync(ct);
+        var shuffled = rows.Select(id => (uint)id).ToArray();
+        Random.Shared.Shuffle(shuffled);
+        return shuffled;
+    }
+
+    // Unknown results (timeouts, rate limits, budget exhausted) are left out so a later
+    // sync can try again. A known result maps to zero or more catalog genre ids.
+    private async Task<IReadOnlyDictionary<uint, IReadOnlyList<Guid>>> ResolveSteamGenresAsync(
+        IEnumerable<uint> appIds, CancellationToken ct)
+    {
+        var lookups = appIds.Distinct().Take(MaxGenreLookupsPerRequest).ToList();
+        var genres = new ConcurrentDictionary<uint, IReadOnlyList<Guid>>();
+        if (lookups.Count == 0) return genres;
+
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        budget.CancelAfter(GenreLookupBudget);
+        try
+        {
+            await Parallel.ForEachAsync(lookups,
+                new ParallelOptions { MaxDegreeOfParallelism = GenreLookupParallelism, CancellationToken = budget.Token },
+                async (appId, token) =>
+                {
+                    var steamGenres = await _steam.GetStoreGenresAsync(appId, token);
+                    if (steamGenres is not null) genres[appId] = SteamGenreMapping.MapToCatalogGenreIds(steamGenres);
+                });
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            // Budget exhausted: keep what was resolved; the rest stays for a later sync.
+        }
+
+        return genres;
+    }
 
     private async Task<IReadOnlyList<uint>> FindEntriesNeedingSteamCoverAsync(
         Guid libraryId, IReadOnlyList<uint> appIds, CancellationToken ct)

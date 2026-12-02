@@ -137,9 +137,7 @@
                 @if (candidate.alreadyImported) {
                   <span class="steam-candidate__badge">Already imported</span>
                 }
-                @if (candidate.playtimeForeverMinutes !== null) {
-                  <span class="steam-candidate__playtime">{{ candidate.playtimeForeverMinutes }} min played</span>
-                }
+                <span class="steam-candidate__playtime">{{ playtimeText(candidate.playtimeForeverMinutes) }}</span>
               </span>
             </label>
           }

@@ -99,5 +99,7 @@ public class LibraryController : ControllerBase
         item.InteractionType?.ToString(),
         item.IsFamilyFriendly,
         item.CoverUploadId,
-        item.IsExcludedFromPicker);
+        item.IsExcludedFromPicker,
+        item.SteamAppId,
+        item.SteamPlaytimeMinutes);
 }

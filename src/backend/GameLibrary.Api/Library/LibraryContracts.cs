@@ -19,7 +19,9 @@ public sealed record LibraryItemResponse(
     string? InteractionType,
     bool IsFamilyFriendly,
     Guid? CoverUploadId,
-    bool IsExcludedFromPicker);
+    bool IsExcludedFromPicker,
+    long? SteamAppId,
+    long? SteamPlaytimeMinutes);
 
 public sealed record PickerExclusionRequest(bool? IsExcludedFromPicker);
 public sealed record PickerExclusionResponse(Guid GameId, bool IsExcludedFromPicker);

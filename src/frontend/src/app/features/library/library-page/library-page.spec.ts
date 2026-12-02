@@ -179,6 +179,16 @@ describe('LibraryPage', () => {
     expect(body).toContain('Cooperative');
     expect(body).toContain('No cover');
     expect(body).toContain('Log play');
+    expect(fixture.nativeElement.querySelector('.steam-playtime')).toBeNull();
+  });
+
+  it('shows Steam playtime on Steam video game cards', async () => {
+    flushLookups(httpMock);
+    libraryRequest(httpMock).flush([{ ...videoGame, steamAppId: 570, steamPlaytimeMinutes: 45 }]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.steam-playtime')?.textContent).toBe('45 min on Steam');
   });
 
 

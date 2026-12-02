@@ -19,6 +19,7 @@ import { CoverSave, metadataChanged } from '../covers/cover-save';
 import { CoverUploadsService } from '../covers/cover-uploads.service';
 import { CoverImage } from '../cover-image/cover-image';
 import { readEditRequest } from '../edit-request';
+import { libraryGameSteamPlaytime } from '../steam-playtime';
 
 @Component({
   selector: 'app-video-games-list',
@@ -201,6 +202,8 @@ export class VideoGamesList {
   protected platformNames(game: VideoGame): string {
     return game.platformIds.map((id) => this.platformName(id)).join(', ');
   }
+
+  protected readonly steamPlaytime = libraryGameSteamPlaytime;
 
   protected genreNames(game: VideoGame): string {
     return game.genreIds.map((id) => this.genreName(id)).join(', ');

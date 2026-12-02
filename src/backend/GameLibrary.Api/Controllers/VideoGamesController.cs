@@ -141,5 +141,7 @@ public class VideoGamesController : ControllerBase
         v.MinimumPlayers,
         v.MaximumPlayers,
         v.IsFamilyFriendly,
-        v.CoverUploadId);
+        v.CoverUploadId,
+        v.SteamAppId,
+        v.SteamPlaytimeMinutes);
 }

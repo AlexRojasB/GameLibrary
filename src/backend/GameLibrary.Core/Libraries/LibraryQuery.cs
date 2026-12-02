@@ -56,4 +56,6 @@ public sealed record LibraryItemView(
     InteractionType? InteractionType,
     bool IsFamilyFriendly,
     Guid? CoverUploadId,
-    bool IsExcludedFromPicker);
+    bool IsExcludedFromPicker,
+    long? SteamAppId,
+    long? SteamPlaytimeMinutes);
