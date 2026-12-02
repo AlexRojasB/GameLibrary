@@ -54,6 +54,14 @@ export class SteamPage implements OnInit, OnDestroy {
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly callbackNotice = signal<string | null>(null);
   protected readonly callbackFailed = signal(false);
+  /** AppIDs that were already in the Library when the last sync returned. Hidden by default. */
+  protected readonly importedAtSync = signal<ReadonlySet<number>>(new Set());
+  protected readonly showImported = signal(false);
+  protected readonly newAtSyncCount = computed(() =>
+    this.candidates().filter((c) => !this.importedAtSync().has(c.steamAppId)).length);
+  protected readonly visibleCandidates = computed(() => this.showImported()
+    ? this.candidates()
+    : this.candidates().filter((c) => !this.importedAtSync().has(c.steamAppId)));
   protected readonly selectedCount = computed(() => this.getSelectableSelected().length);
   protected readonly selectableCount = computed(() => this.candidates().filter((c) => !c.alreadyImported).length);
 
@@ -100,6 +108,7 @@ export class SteamPage implements OnInit, OnDestroy {
   }
 
   private clearPrivateResults(): void {
+    this.importedAtSync.set(new Set()); this.showImported.set(false);
     this.candidates.set([]); this.selected.set(new Set()); this.previewState.set(null);
     this.previewMessage.set(null); this.importResult.set(null);
   }
@@ -144,11 +153,7 @@ export class SteamPage implements OnInit, OnDestroy {
       next: () => {
         if (!current()) return;
         this.linking.forget();
-        this.candidates.set([]);
-        this.selected.set(new Set());
-        this.previewState.set(null);
-        this.previewMessage.set(null);
-        this.importResult.set(null);
+        this.clearPrivateResults();
         this.loadStatus();
         this.unlinking.set(false);
       },
@@ -171,6 +176,8 @@ export class SteamPage implements OnInit, OnDestroy {
     this.steam.preview().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         if (!current()) return;
+        this.importedAtSync.set(new Set(response.candidates.filter((c) => c.alreadyImported).map((c) => c.steamAppId)));
+        this.showImported.set(false);
         this.candidates.set(response.candidates);
         this.previewState.set(response.state);
         this.previewMessage.set(response.message);
@@ -204,6 +211,10 @@ export class SteamPage implements OnInit, OnDestroy {
       }
       return next;
     });
+  }
+
+  protected onToggleShowImported(): void {
+    this.showImported.update((show) => !show);
   }
 
   protected onToggleAll(): void {
