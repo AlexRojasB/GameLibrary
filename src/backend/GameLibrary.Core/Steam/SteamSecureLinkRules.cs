@@ -7,9 +7,14 @@ namespace GameLibrary.Core.Steam;
 
 internal static class SteamSecureLinkRules
 {
-    // PR 5 retains the hold until separately authorized hosted/privacy/operational
-    // evidence and eligibility review. Runtime flags cannot enable this build.
+    // Ordinary builds keep the hold: runtime flags cannot enable them. Only the
+    // QA-only image (deploy/qa) compiles with SteamLinkingQaEligible=true, owner
+    // approved 2026-12-02; QA admission still needs SecureLinkingEnabled=true.
+#if STEAM_LINKING_QA_ELIGIBLE
+    internal static bool BuildReady => true;
+#else
     internal static bool BuildReady => false;
+#endif
 
     internal static string NewSecret() => Encode(RandomNumberGenerator.GetBytes(32));
     internal static SteamLinkSecrets NewSecrets(Func<byte[]>? draw = null)

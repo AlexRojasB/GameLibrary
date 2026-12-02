@@ -4,6 +4,12 @@
 
 `Approved`
 
+2026-12-02: owner-approved QA eligibility. Only the QA-only image (`deploy/qa`)
+compiles with `-p:SteamLinkingQaEligible=true`, so `BuildReady` is true there and
+false in every ordinary build, test and CI run. QA admission still needs the runtime
+opt-in `SteamIntegration__SecureLinkingEnabled=true` on the QA API service; turning
+it back to false pauses linking. Production is not eligible.
+
 2026-11-24: [linking-final-validation.md](linking-final-validation.md) is the active
 local PR 5 scope following merged Angular/browser PR #13. Operational/hosted gates
 are explicit blockers, not completed actions; normal v2 stays hard-disabled.
