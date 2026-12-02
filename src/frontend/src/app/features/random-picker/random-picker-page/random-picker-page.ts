@@ -7,6 +7,7 @@ import { Observable, takeUntil } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CurrentlyPlayingService } from '../../currently-playing/currently-playing.service';
 import { CoverImage } from '../../games/cover-image/cover-image';
+import { editRequestState } from '../../games/edit-request';
 import type { InteractionType } from '../../games/board-game';
 import { Genre } from '../../games/genres';
 import { GenresService } from '../../games/genres.service';
@@ -223,7 +224,8 @@ export class RandomPickerPage {
   }
 
   protected edit(item: RandomPickerItem): void {
-    void this.router.navigateByUrl(item.gameType === 'VideoGame' ? '/video-games' : '/board-games');
+    // Open the drawn game itself in edit mode on its Manage page (GL-11).
+    void this.router.navigateByUrl(item.gameType === 'VideoGame' ? '/video-games' : '/board-games', { state: editRequestState(item.gameId) });
   }
 
   protected platformNames(item: RandomPickerItem): string {
