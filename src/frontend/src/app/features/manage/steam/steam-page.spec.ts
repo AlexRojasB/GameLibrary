@@ -196,6 +196,7 @@ describe('SteamPage', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('Dota 2');
+    expect(text()).toContain('2.1 h on Steam');
     expect(text()).toContain('1 game on Steam is not in your library yet.');
     expect(text()).toContain('Playtime was updated for 1 game already in your library.');
     expect(text()).not.toContain('Counter-Strike 2');

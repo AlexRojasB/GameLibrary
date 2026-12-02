@@ -127,6 +127,82 @@ public sealed class SteamClient : ISteamClient
         }
     }
 
+    // Fixed public Steam store host; the AppID is the only caller-supplied part (spec 030).
+    internal const string StoreAppDetailsUrl = "https://store.steampowered.com/api/appdetails";
+    private const int MaxStoreDetailsBytes = 64 * 1024;
+
+    internal static Uri BuildStoreGenresUri(uint appId) =>
+        new($"{StoreAppDetailsUrl}?appids={appId}&filters=genres&l=english");
+
+    public async Task<IReadOnlyList<SteamStoreGenre>?> GetStoreGenresAsync(uint appId, CancellationToken ct)
+    {
+        if (appId < 1) throw new ArgumentOutOfRangeException(nameof(appId));
+        try
+        {
+            using var response = await _http.GetAsync(BuildStoreGenresUri(appId), HttpCompletionOption.ResponseHeadersRead, ct);
+            if (response.StatusCode != HttpStatusCode.OK)
+            {
+                _logger.LogInformation("Steam store genre lookup returned status {StatusCode}.", (int)response.StatusCode);
+                return null;
+            }
+            if (response.Content.Headers.ContentLength > MaxStoreDetailsBytes) return null;
+
+            var bytes = await response.Content.ReadAsByteArrayAsync(ct);
+            if (bytes.Length > MaxStoreDetailsBytes) return null;
+            return ParseStoreGenres(bytes, appId);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (HttpRequestException)
+        {
+            return null;
+        }
+    }
+
+    // {"<appId>":{"success":true,"data":{"genres":[{"id":"1","description":"Action"}]}}}
+    // success:false (no store page) and data without genres are known-empty; anything else unknown.
+    internal static IReadOnlyList<SteamStoreGenre>? ParseStoreGenres(ReadOnlySpan<byte> json, uint appId)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json.ToArray());
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty(appId.ToString(System.Globalization.CultureInfo.InvariantCulture), out var app)
+                || app.ValueKind != JsonValueKind.Object
+                || !app.TryGetProperty("success", out var success)
+                || success.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                return null;
+            if (success.ValueKind == JsonValueKind.False) return [];
+            if (!app.TryGetProperty("data", out var data)) return [];
+            // Steam answers "data": [] when the filtered fields are all absent.
+            if (data.ValueKind == JsonValueKind.Array) return data.GetArrayLength() == 0 ? [] : null;
+            if (data.ValueKind != JsonValueKind.Object) return null;
+            if (!data.TryGetProperty("genres", out var genres)) return [];
+            if (genres.ValueKind != JsonValueKind.Array) return null;
+
+            var result = new List<SteamStoreGenre>();
+            foreach (var genre in genres.EnumerateArray())
+            {
+                if (genre.ValueKind != JsonValueKind.Object) continue;
+                result.Add(new SteamStoreGenre(ReadText(genre, "id"), ReadText(genre, "description")));
+            }
+            return result;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        static string? ReadText(JsonElement element, string name) =>
+            !element.TryGetProperty(name, out var value) ? null
+            : value.ValueKind == JsonValueKind.String ? value.GetString()
+            : value.ValueKind == JsonValueKind.Number ? value.GetRawText()
+            : null;
+    }
+
     public async Task<IReadOnlyList<SteamOwnedGame>> GetOwnedGamesAsync(SteamOwnedGamesQuery query, CancellationToken ct)
     {
         var options = _options.CurrentValue;

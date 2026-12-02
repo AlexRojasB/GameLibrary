@@ -91,6 +91,11 @@ public sealed class FakeSteamClient : ISteamClient
 
     public ConcurrentQueue<string> ArtLookups { get; } = new();
 
+    // Default: Steam store has no genres (pre-030 behavior). null = unknown.
+    public Func<uint, IReadOnlyList<SteamStoreGenre>?> StoreGenres { get; set; } = _ => [];
+
+    public ConcurrentQueue<uint> GenreLookups { get; } = new();
+
     public void Reset()
     {
         _verifyResult = true;
@@ -100,6 +105,14 @@ public sealed class FakeSteamClient : ISteamClient
         BeforeVerify = null;
         ArtExists = _ => false;
         ArtLookups.Clear();
+        StoreGenres = _ => [];
+        GenreLookups.Clear();
+    }
+
+    public Task<IReadOnlyList<SteamStoreGenre>?> GetStoreGenresAsync(uint appId, CancellationToken ct)
+    {
+        GenreLookups.Enqueue(appId);
+        return Task.FromResult(StoreGenres(appId));
     }
 
     public async Task<bool> VerifyOpenIdAsync(IReadOnlyDictionary<string, string?> parameters, CancellationToken ct)

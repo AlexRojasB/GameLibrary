@@ -9,4 +9,9 @@ public interface ISteamClient
     // Checks a SteamCoverArt URL. true = image exists, false = Steam says it does not,
     // null = unknown (timeout/transient failure); unknown leaves the cover for a later sync.
     Task<bool?> SteamArtExistsAsync(string steamArtUrl, CancellationToken ct);
+
+    // Steam store genres for one AppID (spec 030). An empty list means Steam has no genres
+    // or no store data for the app; null means unknown (timeout, rate limit, provider
+    // error), which leaves the game for a later sync.
+    Task<IReadOnlyList<SteamStoreGenre>?> GetStoreGenresAsync(uint appId, CancellationToken ct);
 }

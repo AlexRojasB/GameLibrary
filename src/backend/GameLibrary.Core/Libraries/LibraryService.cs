@@ -153,7 +153,9 @@ public class LibraryService
                 g.InteractionType,
                 g.IsFamilyFriendly,
                 g.CoverUploadId,
-                g.LibraryEntry.IsExcludedFromPicker))
+                g.LibraryEntry.IsExcludedFromPicker,
+                g.LibraryEntry.SteamAppId,
+                g.LibraryEntry.SteamPlaytimeMinutes))
             .ToListAsync(ct);
     }
 

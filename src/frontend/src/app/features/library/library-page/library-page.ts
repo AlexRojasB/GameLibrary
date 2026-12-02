@@ -20,6 +20,7 @@ import { PlayLogService } from '../../play-log/play-log.service';
 
 import { LibraryFilterState, LibraryGameType, LibraryItem, LibrarySort } from '../library';
 import { LibraryService } from '../library.service';
+import { libraryGameSteamPlaytime } from '../../games/steam-playtime';
 
 const ACQUISITION_STATUSES: AcquisitionStatus[] = ['Owned', 'Wishlist', 'Interested'];
 const GAME_STATUSES: GameStatus[] = ['Backlog', 'Playing', 'Completed', 'Abandoned', 'WantToPlay'];
@@ -259,6 +260,8 @@ export class LibraryPage implements OnDestroy {
   protected platformNames(item: LibraryItem): string {
     return item.platformIds.map((id) => this.platformName(id)).join(', ');
   }
+
+  protected readonly steamPlaytime = libraryGameSteamPlaytime;
 
   protected genreNames(item: LibraryItem): string {
     return item.genreIds.map((id) => this.genreName(id)).join(', ');
