@@ -332,6 +332,17 @@ describe('RandomPickerPage current-round recovery', () => {
     http.expectNone(r => r.url.endsWith('/play-log') || r.url.endsWith('/reset'));
   });
 
+  it.each([video, board])('Edit opens the drawn $gameType in edit mode on its Manage page', item => {
+    propose(item);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    click('Edit');
+    expect(navigate).toHaveBeenLastCalledWith(
+      item.gameType === 'VideoGame' ? '/video-games' : '/board-games',
+      { state: { editGameId: item.gameId } },
+    );
+    http.expectNone(r => r.url.endsWith('/currently-playing'));
+  });
+
   it.each([404, 409, 503])('handles failed selection %s without claiming success or losing the proposal', status => {
     propose();
     click('Select Game');

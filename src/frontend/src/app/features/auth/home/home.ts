@@ -31,7 +31,6 @@ export class Home {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly meState = signal<MeState>('loading');
-  protected readonly email = computed(() => this.auth.session()?.user.email ?? '');
   protected readonly currentlyPlaying = signal<CurrentlyPlaying>({ videoGame: null, boardGame: null });
   protected readonly playingState = signal<'loading' | 'ok' | 'error'>('loading');
   protected readonly logPendingGameId = signal<string | null>(null);
