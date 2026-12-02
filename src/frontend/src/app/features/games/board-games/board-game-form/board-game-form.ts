@@ -1,4 +1,4 @@
-import { Component, computed, effect, input, model, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, model, output, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 
 import type { AcquisitionStatus } from '../../acquisition-status';
@@ -6,6 +6,7 @@ import { BoardGame, BoardGameInput, InteractionType } from '../../board-game';
 import { CoverImageSearch } from '../../cover-image-search/cover-image-search';
 import { CoverDraft, CoverReference } from '../../covers/cover-types';
 import { coverUpdateFor } from '../../covers/cover-save';
+import { UpdateSafety } from '../../../../core/update/update-safety';
 
 const ACQUISITION_STATUSES: AcquisitionStatus[] = ['Owned', 'Wishlist', 'Interested'];
 const INTERACTION_TYPES: InteractionType[] = ['Cooperative', 'Competitive'];
@@ -47,6 +48,10 @@ export class BoardGameForm {
   });
 
   constructor() {
+    // Spec 026: unsaved changes disable the app update reload.
+    const updateSafety = inject(UpdateSafety);
+    updateSafety.trackForm(this.form);
+    updateSafety.hold(computed(() => this.coverBusy() || this.draft().intent !== 'keep'));
     effect(() => {
       const game = this.game();
       if (game === null) {

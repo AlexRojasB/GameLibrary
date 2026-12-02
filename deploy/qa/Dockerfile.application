@@ -6,7 +6,7 @@ COPY src/backend/GameLibrary.Api/ src/backend/GameLibrary.Api/
 COPY tools/cover-native/ tools/cover-native/
 RUN bash tools/cover-native/prepare.sh linux-x64
 RUN dotnet restore src/backend/GameLibrary.Api/GameLibrary.Api.csproj --locked-mode
-RUN dotnet publish src/backend/GameLibrary.Api/GameLibrary.Api.csproj -c Release -r linux-x64 --self-contained false --no-restore -o /published -p:PublishTrimmed=false -p:PublishSingleFile=false
+RUN dotnet publish src/backend/GameLibrary.Api/GameLibrary.Api.csproj -c Release -r linux-x64 --self-contained false --no-restore -o /published -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SteamLinkingQaEligible=true
 
 FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:10.0-noble@sha256:de0ee358cdd672f7017a003bed21e9ac9ed48a27c922a59b18175b6e82fa7fee
 WORKDIR /app
