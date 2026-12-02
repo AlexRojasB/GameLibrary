@@ -18,9 +18,7 @@
       </nav>
 
       <div class="app-shell__account">
-        @if (email()) {
-          <span>{{ email() }}</span>
-        }
+        <a routerLink="/account" routerLinkActive="is-active" [attr.aria-label]="'Account settings for ' + email()">{{ email() || 'Account' }}</a>
         <button type="button" class="button button--ghost" (click)="onLogout()" [disabled]="signingOut()">
           {{ signingOut() ? 'Signing out...' : 'Log out' }}
         </button>
