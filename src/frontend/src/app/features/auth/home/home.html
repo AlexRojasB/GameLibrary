@@ -7,7 +7,6 @@
 
   @switch (meState()) {
     @case ('ok') {
-      <p class="home__identity">Signed in as {{ email() }}</p>
       <section class="home__playing surface-card" aria-labelledby="currently-playing-heading">
         <h2 id="currently-playing-heading">Currently Playing</h2>
         @if (playingState() === 'loading') {
