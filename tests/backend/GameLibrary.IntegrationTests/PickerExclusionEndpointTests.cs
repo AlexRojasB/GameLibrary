@@ -162,10 +162,11 @@ public sealed class PickerExclusionEndpointTests(RandomPickerTestFactory factory
         var logs = await client.GetStringAsync("/play-log");
         var collection = type == "VideoGame" ? "/video-games" : "/board-games";
         var path = $"{collection}/{game}";
-        var metadata = Assert.Single((await client.GetFromJsonAsync<JsonElement[]>(collection))!);
         await using var db = Db();
         if (type == "VideoGame") await db.LibraryEntries.Where(e => e.GameId == game).ExecuteUpdateAsync(s => s
             .SetProperty(e => e.SteamAppId, (long?)1234).SetProperty(e => e.SteamPlaytimeMinutes, (long?)90));
+        // Snapshot after the Steam fields are set: responses now include them (spec 030).
+        var metadata = Assert.Single((await client.GetFromJsonAsync<JsonElement[]>(collection))!);
         var libraryId = await db.LibraryEntries.Where(e => e.GameId == game).Select(e => e.LibraryId).SingleAsync();
         var before = await db.PickerRounds.AsNoTracking().SingleAsync(r => r.LibraryId == libraryId);
         await Set(client, game, true);
