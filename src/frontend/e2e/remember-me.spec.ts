@@ -10,7 +10,7 @@ async function signInWith(page: import('@playwright/test').Page, options: { keep
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Keep me signed in').setChecked(options.keepSignedIn);
-  await page.getByLabel('Remember my email').setChecked(options.rememberEmail);
+  await page.getByLabel('Remember my account').setChecked(options.rememberEmail);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL('/');
 }
@@ -33,14 +33,14 @@ test('without Keep me signed in the session survives reload but not a new window
   await expect(reopened).toHaveURL('/login');
 });
 
-test('Remember my email prefills Sign in after Log out and is independent of the session', async ({ page }) => {
+test('Remember my account prefills Sign in after Log out and is independent of the session', async ({ page }) => {
   await signInWith(page, { keepSignedIn: false, rememberEmail: true });
   await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page).toHaveURL('/login');
   await expect(page.getByLabel('Email', { exact: true })).toHaveValue(email);
-  await expect(page.getByLabel('Remember my email')).toBeChecked();
+  await expect(page.getByLabel('Remember my account')).toBeChecked();
   await expect(page.getByLabel('Keep me signed in')).not.toBeChecked();
-  await page.getByLabel('Remember my email').uncheck();
+  await page.getByLabel('Remember my account').uncheck();
   await page.reload();
   await expect(page.getByLabel('Email', { exact: true })).toHaveValue('');
 });

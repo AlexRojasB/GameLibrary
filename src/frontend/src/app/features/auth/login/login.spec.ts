@@ -79,12 +79,12 @@ describe('Login', () => {
     const check = (selector: string) => fixture.nativeElement.querySelector(`input[formcontrolname="${selector}"]`) as HTMLInputElement;
     const toggle = (selector: string) => { check(selector).click(); fixture.detectChanges(); };
 
-    it('offers Keep me signed in (checked) and Remember my email (unchecked) as separate choices', () => {
+    it('offers Keep me signed in (checked) and Remember my account (unchecked) as separate choices', () => {
       configure(ok);
       expect(check('rememberSession').checked).toBe(true);
       expect(check('rememberEmail').checked).toBe(false);
       expect((fixture.nativeElement as HTMLElement).textContent).toContain('Keep me signed in');
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Remember my email');
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Remember my account');
     });
 
     it('signs in for this tab only and remembers the email when chosen', async () => {

@@ -1,5 +1,5 @@
 /**
- * GL-06 "Remember my email". Separate from Remember me (session persistence):
+ * GL-06 "Remember my account". Separate from Remember me (session persistence):
  * only the sign-in email is kept on this device to prefill the login form. It is
  * never a credential, survives Log out, and is removed when the user opts out.
  */

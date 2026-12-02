@@ -14,7 +14,7 @@ and the missing half of GL-08 (change password while signed in). Password reset
   The preference (`game-library-remember-session`) is device-local, set before the
   SDK writes the new session. The SDK still owns refresh (`autoRefreshToken`),
   rotation and revocation; no custom token handling, no password storage.
-- **Remember my email** (unchecked by default). Only the email
+- **Remember my account** (unchecked by default). Only the email
   (`game-library-remembered-email`) is stored to prefill Sign in. It is not a
   credential, survives Log out, is saved only after a successful sign-in and is
   removed as soon as the user unchecks the box.
