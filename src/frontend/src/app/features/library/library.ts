@@ -25,6 +25,8 @@ export interface LibraryItem extends CoverReference {
   maximumPlayers: number | null;
   approximateDuration: number | null;
   interactionType: InteractionType | null;
+  steamAppId?: number | null;
+  steamPlaytimeMinutes?: number | null;
 }
 
 export interface LibraryFilterState {

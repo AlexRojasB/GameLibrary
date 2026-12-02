@@ -21,6 +21,10 @@ export interface VideoGame {
   createdAt: string;
   minimumPlayers: number | null;
   maximumPlayers: number | null;
+  /** Set only for games imported from Steam (read-only). */
+  steamAppId?: number | null;
+  /** Steam playtime_forever in minutes; null = unknown (read-only, not a play log). */
+  steamPlaytimeMinutes?: number | null;
 }
 
 export interface VideoGameInput {

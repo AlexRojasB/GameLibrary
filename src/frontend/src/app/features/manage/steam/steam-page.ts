@@ -11,6 +11,7 @@ import {
   SteamPreviewCandidate,
   SteamImportResponse,
 } from './steam.service';
+import { steamPlaytimeText } from '../../games/steam-playtime';
 
 @Component({
   selector: 'app-steam-page',
@@ -19,6 +20,7 @@ import {
 })
 export class SteamPage implements OnInit, OnDestroy {
   protected readonly maxImportGames = 100;
+  protected readonly playtimeText = steamPlaytimeText;
   private readonly steam = inject(SteamService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

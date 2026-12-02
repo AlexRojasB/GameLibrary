@@ -44,7 +44,9 @@ public sealed record VideoGameView(
     int? MinimumPlayers,
     int? MaximumPlayers,
     bool IsFamilyFriendly,
-    Guid? CoverUploadId);
+    Guid? CoverUploadId,
+    long? SteamAppId,
+    long? SteamPlaytimeMinutes);
 
 /// <summary>
 /// Authoritative backend enforcement layer for VideoGame operations. Ownership is
@@ -87,7 +89,9 @@ public class VideoGameService
                 g.MinimumPlayers,
                 g.MaximumPlayers,
                 g.IsFamilyFriendly,
-                g.CoverUploadId))
+                g.CoverUploadId,
+                g.LibraryEntry.SteamAppId,
+                g.LibraryEntry.SteamPlaytimeMinutes))
             .ToListAsync(ct);
     }
 
@@ -374,7 +378,9 @@ public class VideoGameService
         game.MinimumPlayers,
         game.MaximumPlayers,
         game.IsFamilyFriendly,
-        game.CoverUploadId);
+        game.CoverUploadId,
+        entry.SteamAppId,
+        entry.SteamPlaytimeMinutes);
 
     /// <summary>
     /// Saves the current changes. A concurrent delete of a referenced Platform (or

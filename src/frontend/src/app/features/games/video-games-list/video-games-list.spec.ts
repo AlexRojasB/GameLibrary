@@ -309,6 +309,24 @@ describe('VideoGamesList', () => {
     expect(text).toContain('1-2 players');
   });
 
+  it('shows Steam playtime only for Steam games, telling unknown apart from zero', async () => {
+    flushSupporting(httpMock);
+    listRequest(httpMock).flush([
+      ownedGame,
+      { ...ownedGame, id: '2', name: 'Steam hours', steamAppId: 570, steamPlaytimeMinutes: 754 },
+      { ...ownedGame, id: '3', name: 'Steam zero', steamAppId: 730, steamPlaytimeMinutes: 0 },
+      { ...ownedGame, id: '4', name: 'Steam unknown', steamAppId: 440, steamPlaytimeMinutes: null },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const cards = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.video-games__item')];
+    expect(cards[0].querySelector('.steam-playtime')).toBeNull();
+    expect(cards[1].querySelector('.steam-playtime')?.textContent).toBe('12.6 h on Steam');
+    expect(cards[2].querySelector('.steam-playtime')?.textContent).toBe('Not played on Steam');
+    expect(cards[3].querySelector('.steam-playtime')?.textContent).toBe('Steam playtime unknown');
+  });
+
   it('renders the positive Family friendly chip only on classified games', async () => {
     flushSupporting(httpMock);
     listRequest(httpMock).flush([ownedGame, { ...ownedGame, id: '2', name: 'Family game', isFamilyFriendly: true }]);

@@ -4,12 +4,17 @@ import { Subject } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 
-import { SUPABASE_CLIENT } from './supabase-client';
+import { rememberAwareStorage, setSessionRemembered, SUPABASE_CLIENT } from './supabase-client';
 
 export class AuthServiceError extends Error {}
 
 export interface SignUpResult {
   needsEmailConfirmation: boolean;
+}
+
+export interface ChangePasswordResult {
+  /** False when the password changed but revoking other sessions failed. */
+  otherSessionsSignedOut: boolean;
 }
 
 const e2eStorageKey = 'game-library-e2e-session';
@@ -46,7 +51,13 @@ export class AuthService {
     return this.initPromise;
   }
 
-  async signIn(email: string, password: string): Promise<void> {
+  /**
+   * @param remember GL-06 Remember me: keep the session after the browser/PWA is
+   * closed (default, previous behavior) or only for this tab.
+   */
+  async signIn(email: string, password: string, remember = true): Promise<void> {
+    // Chosen before the SDK writes the new session so it lands in the right store.
+    setSessionRemembered(remember);
     if (environment.e2e.enabled) {
       await this.signInE2e(email, password);
       return;
@@ -78,7 +89,7 @@ export class AuthService {
   async signOut(): Promise<void> {
     if (environment.e2e.enabled) {
       this.setSession(null);
-      localStorage.removeItem(e2eStorageKey);
+      rememberAwareStorage.removeItem(e2eStorageKey);
       return;
     }
 
@@ -92,10 +103,45 @@ export class AuthService {
     }
   }
 
+  /**
+   * GL-08 change password while signed in. The current password is verified by
+   * re-authenticating the same account (also satisfying Supabase "secure password
+   * change" recency), then the SDK updates the password and revokes the user's
+   * other sessions. Already-issued access JWTs elsewhere expire naturally.
+   */
+  async changePassword(currentPassword: string, newPassword: string): Promise<ChangePasswordResult> {
+    const user = this.authSession()?.user;
+    if (!user?.email) throw new AuthServiceError('Your session has expired. Sign in again.');
+    if (environment.e2e.enabled) throw new AuthServiceError('Password change is not available in this environment.');
+
+    try {
+      const { data, error } = await this.supabase.auth.signInWithPassword({ email: user.email, password: currentPassword });
+      if (error) throw error;
+      if (data.user?.id !== user.id) throw new Error('account changed');
+    } catch (error) {
+      const message = normalizeAuthError(error);
+      throw new AuthServiceError(message === 'Invalid email or password.' ? 'Current password is incorrect.' : message);
+    }
+
+    try {
+      const { error } = await this.supabase.auth.updateUser({ password: newPassword, current_password: currentPassword });
+      if (error) throw error;
+    } catch (error) {
+      throw new AuthServiceError(normalizeAuthError(error));
+    }
+
+    try {
+      const { error } = await this.supabase.auth.signOut({ scope: 'others' });
+      return { otherSessionsSignedOut: !error };
+    } catch {
+      return { otherSessionsSignedOut: false };
+    }
+  }
+
   clearLocalSession(): void {
     this.setSession(null);
     if (environment.e2e.enabled) {
-      localStorage.removeItem(e2eStorageKey);
+      rememberAwareStorage.removeItem(e2eStorageKey);
     }
   }
 
@@ -129,7 +175,7 @@ export class AuthService {
       }
       const body = (await response.json()) as E2eSessionResponse;
       const session = makeE2eSession(body);
-      localStorage.setItem(e2eStorageKey, JSON.stringify(session));
+      rememberAwareStorage.setItem(e2eStorageKey, JSON.stringify(session));
       this.setSession(session);
     } catch (error) {
       throw new AuthServiceError(normalizeAuthError(error));
@@ -171,14 +217,14 @@ function sameSession(current: Session | null, next: Session | null): boolean {
 }
 
 function readE2eSession(): Session | null {
-  const raw = localStorage.getItem(e2eStorageKey);
+  const raw = rememberAwareStorage.getItem(e2eStorageKey);
   if (raw === null) {
     return null;
   }
   try {
     return JSON.parse(raw) as Session;
   } catch {
-    localStorage.removeItem(e2eStorageKey);
+    rememberAwareStorage.removeItem(e2eStorageKey);
     return null;
   }
 }
@@ -209,6 +255,15 @@ function normalizeAuthError(error: unknown): string {
   }
   if (message.includes('already registered') || message.includes('already exists')) {
     return 'An account with this email already exists.';
+  }
+  if (message.includes('same_password') || message.includes('should be different')) {
+    return 'New password must be different from your current password.';
+  }
+  if (message.includes('reauthentication')) {
+    return 'For your security, sign in again before changing your password.';
+  }
+  if (message.includes('rate limit') || message.includes('too many')) {
+    return 'Too many attempts. Wait a moment and try again.';
   }
   if (message.includes('password should be') || message.includes('password must be') || message.includes('weak password')) {
     return 'Password must be at least 6 characters.';

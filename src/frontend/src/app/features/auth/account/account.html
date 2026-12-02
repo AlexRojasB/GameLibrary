@@ -1,0 +1,64 @@
+<section class="auth-form surface-card">
+  <p class="eyebrow">Account</p>
+  <h1>Change password</h1>
+  @if (email()) {
+    <p>Signed in as <strong>{{ email() }}</strong></p>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()">
+    <label for="account-current-password">Current password</label>
+    <div class="auth-form__password-field">
+      <input id="account-current-password" [type]="visible().current ? 'text' : 'password'" formControlName="currentPassword"
+        autocomplete="current-password" required [readOnly]="submitting()" />
+      <button type="button" class="button button--secondary" aria-controls="account-current-password"
+        [attr.aria-label]="visible().current ? 'Hide current password' : 'Show current password'" (click)="toggle('current')">
+        <app-password-visibility-icon [visible]="visible().current" />
+      </button>
+    </div>
+
+    <label for="account-new-password">New password</label>
+    <div class="auth-form__password-field">
+      <input id="account-new-password" [type]="visible().next ? 'text' : 'password'" formControlName="newPassword"
+        autocomplete="new-password" required [readOnly]="submitting()" aria-describedby="account-new-password-help" />
+      <button type="button" class="button button--secondary" aria-controls="account-new-password"
+        [attr.aria-label]="visible().next ? 'Hide new password' : 'Show new password'" (click)="toggle('next')">
+        <app-password-visibility-icon [visible]="visible().next" />
+      </button>
+    </div>
+    <p id="account-new-password-help">Use at least 6 characters.</p>
+
+    <label for="account-confirm-password">Confirm new password</label>
+    <div class="auth-form__password-field">
+      <input id="account-confirm-password" [type]="visible().confirm ? 'text' : 'password'" formControlName="confirmPassword"
+        autocomplete="new-password" required [readOnly]="submitting()" />
+      <button type="button" class="button button--secondary" aria-controls="account-confirm-password"
+        [attr.aria-label]="visible().confirm ? 'Hide confirmation' : 'Show confirmation'" (click)="toggle('confirm')">
+        <app-password-visibility-icon [visible]="visible().confirm" />
+      </button>
+    </div>
+
+    @if (form.controls.currentPassword.touched && form.controls.currentPassword.invalid) {
+      <p class="auth-form__error" role="alert">Enter your current password.</p>
+    }
+    @if (form.controls.newPassword.touched && form.controls.newPassword.invalid) {
+      <p class="auth-form__error" role="alert">New password must be at least 6 characters.</p>
+    }
+    @if (form.controls.confirmPassword.touched && (form.controls.confirmPassword.invalid || form.hasError('mismatch'))) {
+      <p class="auth-form__error" role="alert">Passwords do not match.</p>
+    }
+    @if (form.controls.newPassword.touched && form.hasError('unchanged')) {
+      <p class="auth-form__error" role="alert">New password must be different from your current password.</p>
+    }
+    @if (error()) {
+      <p class="auth-form__error" role="alert">{{ error() }}</p>
+    }
+    @if (success()) {
+      <p class="auth-form__notice" role="status">{{ success() }}</p>
+    }
+
+    <button type="submit" class="button button--primary" [disabled]="submitting()">
+      {{ submitting() ? 'Updating…' : 'Update password' }}
+    </button>
+  </form>
+  <p>Forgot your current password? Log out and use “Forgot password?” on Sign in.</p>
+</section>

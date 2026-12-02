@@ -27,6 +27,18 @@ public sealed class E2eSteamClient : ISteamClient
         return Convert.ToBase64String(HMACSHA256.HashData(Encoding.UTF8.GetBytes(AssertionKey), Encoding.UTF8.GetBytes(message)));
     }
 
+    // E2E never contacts Steam; imported fixtures keep the no-artwork behavior.
+    public Task<bool?> SteamArtExistsAsync(string steamArtUrl, CancellationToken ct) => Task.FromResult<bool?>(false);
+
+    // E2E never contacts the Steam store; fixtures get a fixed, mapped genre set.
+    public Task<IReadOnlyList<SteamStoreGenre>?> GetStoreGenresAsync(uint appId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<SteamStoreGenre>?>(appId switch
+        {
+            570 => [new("1", "Action"), new("2", "Strategy"), new("37", "Free to Play")],
+            730 => [new("1", "Action"), new("37", "Free to Play")],
+            _ => [],
+        });
+
     public Task<IReadOnlyList<SteamOwnedGame>> GetOwnedGamesAsync(SteamOwnedGamesQuery query, CancellationToken ct)
     {
         IReadOnlyList<SteamOwnedGame> games =

@@ -62,4 +62,6 @@ public sealed record VideoGameResponse(
     int? MinimumPlayers,
     int? MaximumPlayers,
     bool IsFamilyFriendly,
-    Guid? CoverUploadId);
+    Guid? CoverUploadId,
+    long? SteamAppId,
+    long? SteamPlaytimeMinutes);

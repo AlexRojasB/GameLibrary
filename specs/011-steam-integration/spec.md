@@ -247,7 +247,7 @@ Imported games are normal VideoGames with:
 - `MaximumPlayers = null`.
 - `AcquisitionStatus = Owned`.
 - `PlatformIds = [Steam Platform id]`.
-- `GenreIds = []`.
+- `GenreIds = []`. (Amended by [Feature 030](../030-steam-playtime-and-genres/spec.md): Steam store genres mapped to the catalog.)
 - `GameStatus = null`.
 - `ProgressPercentage = null`.
 - `Rating = null`.
@@ -315,6 +315,10 @@ explicit "Log Steam playtime" action may convert a known increment into a
 PlayLogEntry, but that action is out of scope for this feature.
 
 ### Covers
+
+> **Superseded 2026-12-02 by [Feature 029](../029-steam-cover-art/spec.md):** covers now
+> come from the Steam store capsule/header by AppID; the `img_logo_url` rule below is
+> historical. The never-override-user-covers rules still apply.
 
 Steam `GetOwnedGames` with `include_appinfo=true` may return `img_icon_url` and
 `img_logo_url` hashes. Feature 011 uses `img_logo_url` as the supported Steam image
@@ -1222,7 +1226,7 @@ Test-provider safety:
    when available; otherwise CoverImageUrl remains null.
 7. Steam refresh/re-import never overwrites an existing non-null CoverImageUrl.
 8. Imported games do not receive genres, rating, notes, GameStatus, Progress or
-   player-count metadata automatically.
+   player-count metadata automatically. (Genres amended by Feature 030.)
 9. A Steam AppID can be imported at most once per Library.
 10. Manual same-name games without Steam AppID are not merged or overwritten.
 11. Steam import/refresh does not create PlayLogEntries.

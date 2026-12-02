@@ -183,6 +183,9 @@
               @if (playerRange(item)) {
                 <p>{{ playerRange(item) }}</p>
               }
+              @if (steamPlaytime(item); as playtime) {
+                <p class="steam-playtime">{{ playtime }}</p>
+              }
             } @else {
               <p>{{ playerRange(item) }}</p>
               @if (item.approximateDuration !== null) {
