@@ -1,16 +1,41 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 
 import { BoardGame, BoardGameInput } from './board-game';
+import { LibraryService } from '../library/library.service';
 
 @Injectable({ providedIn: 'root' })
 export class BoardGamesService {
   private readonly http = inject(HttpClient);
+  private readonly library = inject(LibraryService);
 
-  list(): Observable<BoardGame[]> {
+  list(search = ''): Observable<BoardGame[]> {
+    if (search.trim().length > 0) {
+      // Same approach as Manage VideoGames search (GL-15): reuse Library's
+      // owner-scoped server search, which carries every board game edit field.
+      return this.library.browse({
+        search, gameType: 'BoardGame', acquisitionStatuses: [], platformIds: [],
+        genreIds: [], ratingMin: null, playerCount: null, interactionTypes: [],
+        gameStatuses: [], familyFriendlyOnly: false,
+      }, 'NameAsc').pipe(map((items) => items.map((item): BoardGame => ({
+        id: item.id,
+        name: item.name,
+        coverImageUrl: item.coverImageUrl,
+        coverUploadId: item.coverUploadId,
+        isFamilyFriendly: item.isFamilyFriendly,
+        minimumPlayers: item.minimumPlayers ?? 1,
+        maximumPlayers: item.maximumPlayers ?? item.minimumPlayers ?? 1,
+        approximateDuration: item.approximateDuration,
+        interactionType: item.interactionType,
+        acquisitionStatus: item.acquisitionStatus,
+        rating: item.rating,
+        notes: item.notes,
+        createdAt: item.createdAt,
+      }))));
+    }
     return this.http.get<BoardGame[]>(`${environment.apiBaseUrl}/board-games`);
   }
 

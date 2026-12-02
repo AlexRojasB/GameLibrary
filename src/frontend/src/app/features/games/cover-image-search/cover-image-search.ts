@@ -120,7 +120,8 @@ export class CoverImageSearch {
     let firstAccount = true;
     let account: ReturnType<typeof coverSessionKey> | undefined;
     effect((onCleanup) => {
-      const session = this.auth.session();
+      // Track the account/session identity, not the token snapshot: a token
+      // refresh while the camera or file picker is open must not disable uploads.
       const nextAccount = this.accountSession();
       if (!firstAccount && account !== nextAccount) {
         untracked(() => {
@@ -138,12 +139,12 @@ export class CoverImageSearch {
       this.uploadStatus.set('Checking image upload availability...');
       const request = this.uploads.options().subscribe({
         next: (options) => {
-          if (session !== this.auth.session() || this.destroyed) return;
+          if (nextAccount !== this.accountSession() || this.destroyed) return;
           this.uploadsEnabled.set(options.enabled);
           this.uploadStatus.set(options.enabled ? 'JPEG, PNG or static WebP, up to 20 MiB. Photos stay local until Save. Camera capture depends on your device; Upload image is always the file chooser.' : 'Image uploads are disabled. You can still enter an image URL or search.');
         },
         error: (error: HttpErrorResponse) => {
-          if (session !== this.auth.session() || this.destroyed) return;
+          if (nextAccount !== this.accountSession() || this.destroyed) return;
           this.uploadStatus.set('Image uploads are unavailable. You can still enter an image URL or search.');
           if (error.status === 401) this.unauthorized.emit();
         },
@@ -185,7 +186,12 @@ export class CoverImageSearch {
   protected async chooseFile(input: HTMLInputElement): Promise<void> {
     const file = input.files?.[0];
     input.value = '';
-    if (!file || this.disabled() || !this.uploadsEnabled()) return;
+    if (!file) return;
+    if (this.disabled() || !this.uploadsEnabled()) {
+      // Never drop a captured photo silently.
+      this.localError.set('The image could not be used right now. Wait a moment and try again, or use an image URL.');
+      return;
+    }
     this.finishEditing(false);
     const generation = this.localGeneration;
     const account = this.accountSession();

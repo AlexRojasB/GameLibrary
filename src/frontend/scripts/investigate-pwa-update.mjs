@@ -81,7 +81,9 @@ const server = createServer(async (request, response) => {
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
-const browser = await chromium.launch({ args: [
+const browser = await chromium.launch({
+  ...(process.env.PLAYWRIGHT_CHROMIUM_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } : {}),
+  args: [
   '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
 ] });
 const evidence = { source: 'unchanged production build with synthetic QA public configuration',
@@ -150,7 +152,8 @@ try {
         event.type === 'VERSION_READY' && event.latestVersion.hash === hash), manifests.B);
       await expect(page).toHaveTitle('GameLibrary local PWA A');
       await expect(page.getByLabel('Password', { exact: true })).toHaveValue('synthetic-unsaved-input');
-      await expect(page.getByRole('button', { name: /update|reload/i })).toHaveCount(0);
+      // Spec 026: a notice offers Update; the app itself never reloads.
+      await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeVisible();
       await page.reload(); // Deliberate diagnostic navigation, NOT an automatic app action.
       await expect(page).toHaveTitle('GameLibrary local PWA B');
       evidence.results.push({ device, scenario: 'warm document and diagnostic check', pass: true,

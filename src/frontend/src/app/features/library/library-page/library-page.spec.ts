@@ -348,7 +348,7 @@ describe('LibraryPage', () => {
     expect(router.url).toBe('/login');
   });
 
-  it('navigates Edit to the existing management pages', async () => {
+  it('navigates Edit to the management page with the game to open in edit mode', async () => {
     const router = TestBed.inject(Router);
     flushLookups(httpMock);
     libraryRequest(httpMock).flush([videoGame, boardGame]);
@@ -359,13 +359,16 @@ describe('LibraryPage', () => {
       (button) => button.textContent?.trim() === 'Edit',
     ) as HTMLButtonElement[];
 
+    const navigate = vi.spyOn(router, 'navigateByUrl');
     editButtons[0].click();
     await fixture.whenStable();
     expect(router.url).toBe('/video-games');
+    expect(navigate).toHaveBeenLastCalledWith('/video-games', { state: { editGameId: videoGame.id } });
 
     editButtons[1].click();
     await fixture.whenStable();
     expect(router.url).toBe('/board-games');
+    expect(navigate).toHaveBeenLastCalledWith('/board-games', { state: { editGameId: boardGame.id } });
   });
 
   it('shows Log play only for Owned cards and posts only after dialog confirmation', async () => {

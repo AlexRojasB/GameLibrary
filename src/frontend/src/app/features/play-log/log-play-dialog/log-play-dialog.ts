@@ -1,7 +1,8 @@
-import { Component, ElementRef, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, inject, output, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 
 import { CreatePlayLogEntryRequest, PlayLogEntry, UpdatePlayLogEntryRequest } from '../play-log';
+import { UpdateSafety } from '../../../core/update/update-safety';
 
 export interface LogPlayDialogGame {
   id: string;
@@ -40,6 +41,12 @@ export class LogPlayDialog {
     playedAt: new FormControl('', { nonNullable: true }),
     durationMinutes: new FormControl<number | null>(null),
   });
+
+  constructor() {
+    // Spec 026: unsaved changes disable the app update reload.
+    const updateSafety = inject(UpdateSafety);
+    updateSafety.trackForm(this.form);
+  }
 
   open(game: LogPlayDialogGame): void {
     this.mode.set('create');
@@ -185,6 +192,7 @@ export class LogPlayDialog {
         dialog.removeAttribute('open');
       }
     }
+    this.form.markAsPristine(); // A closed dialog holds no unsaved changes.
     this.gameName.set('');
     this.gameId.set(null);
     this.entryId.set(null);

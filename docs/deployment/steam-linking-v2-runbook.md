@@ -6,6 +6,12 @@ Authority: approved redesign §§7–13/14 PR 5 and
 Read the [acceptance/evidence report](../security/steam-linking-v2-final-validation-report.md).
 Supersedes the pre-v2 activation/grant proposal in `steam-qa-activation.md`.
 
+> **2026-12-02 QA update:** the owner approved enabling v2 in the private QA
+> environment for owner testing. Unchecked gates below stay open; they are not
+> marked complete by this change. The QA image compiles with `SteamLinkingQaEligible=true` (see `deploy/qa/Dockerfile`);
+> ordinary builds stay `BuildReady=false`. QA admission is the runtime opt-in
+> `SteamIntegration__SecureLinkingEnabled=true`. Production remains NO-GO.
+
 ## 0. Release receipt and independent permissions
 
 An authorized operator and reviewer must fill in this receipt privately, without

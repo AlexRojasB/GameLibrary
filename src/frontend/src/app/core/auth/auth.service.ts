@@ -139,7 +139,10 @@ export class AuthService {
   private setSession(session: Session | null): void {
     this.sessionRevision++;
     const changed = (this.authSession()?.user.id ?? null) !== (session?.user.id ?? null);
-    this.authSession.set(session);
+    // Supabase re-announces the stored session (SIGNED_IN) every time the page
+    // becomes visible again, e.g. after returning from the camera or file picker.
+    // Keep the same snapshot so session-bound UI state is not reset by a no-op.
+    if (!sameSession(this.authSession(), session)) this.authSession.set(session);
     if (changed) {
       this.identityVersion.update((version) => version + 1);
       // Synchronous invalidation also catches U→W→U between signal effect runs.
@@ -154,6 +157,17 @@ interface E2eSessionResponse {
   userId: string;
   email: string;
   expiresAt: number;
+}
+
+function sameSession(current: Session | null, next: Session | null): boolean {
+  if (current === next) return true;
+  if (current === null || next === null) return false;
+  return current.access_token === next.access_token
+    && current.refresh_token === next.refresh_token
+    && current.expires_at === next.expires_at
+    && current.user.id === next.user.id
+    && current.user.email === next.user.email
+    && current.user.updated_at === next.user.updated_at;
 }
 
 function readE2eSession(): Session | null {
