@@ -22,11 +22,11 @@ describe('UpdateNotice (spec 026)', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('keeps an empty polite live region until a version is ready', () => {
-    const el = render();
-    const region = el.querySelector('[role="status"]')!;
+  it('renders nothing until a version is ready, then a polite status region', () => {
+    expect(render().querySelector('[role="status"]')).toBeNull();
+    visible.set(true);
+    const region = render().querySelector('[role="status"]')!;
     expect(region.getAttribute('aria-live')).toBe('polite');
-    expect(region.textContent!.trim()).toBe('');
   });
 
   it('offers Update then Later, named and in order', () => {

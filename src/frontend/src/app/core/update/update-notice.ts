@@ -6,8 +6,9 @@ import { AppUpdate } from './app-update';
   selector: 'app-update-notice',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="update-notice" role="status" aria-live="polite">
-      @if (update.visible()) {
+    <!-- Rendered only when needed, so pages keep a single status region otherwise. -->
+    @if (update.visible()) {
+      <div class="update-notice" role="status" aria-live="polite">
         <section class="update-notice__card" aria-labelledby="update-notice-title">
           <p id="update-notice-title" class="update-notice__title">A new version is available</p>
           @if (update.unrecoverable()) {
@@ -22,8 +23,8 @@ import { AppUpdate } from './app-update';
             <button type="button" class="button button--ghost" (click)="update.later()">Later</button>
           </div>
         </section>
-      }
-    </div>
+      </div>
+    }
   `,
   styles: `
     .update-notice {
