@@ -1,5 +1,6 @@
-import { Component, effect, input, output } from '@angular/core';
+import { Component, effect, inject, input, output } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { UpdateSafety } from '../../../core/update/update-safety';
 
 @Component({
   selector: 'app-platform-form',
@@ -23,6 +24,9 @@ export class PlatformForm {
   });
 
   constructor() {
+    // Spec 026: unsaved changes disable the app update reload.
+    const updateSafety = inject(UpdateSafety);
+    updateSafety.trackForm(this.form);
     effect(() => {
       this.form.controls.name.setValue(this.initialName(), { emitEvent: false });
     });

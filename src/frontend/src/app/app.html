@@ -39,4 +39,7 @@
       <a routerLink="/manage" [class.is-active]="isManageActive()">Manage</a>
     </nav>
   }
+  @defer (on idle) {
+    <app-update-notice />
+  }
 </div>

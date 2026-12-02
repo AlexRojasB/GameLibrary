@@ -1,7 +1,8 @@
-import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { UpdateSafety } from '../../../core/update/update-safety';
 import { SteamLinkBrowser, SteamLinkHandle, trustedSteamUrl, validSteamId } from './steam-link-browser';
 import { SteamLinkReview, SteamService } from './steam.service';
 
@@ -20,6 +21,8 @@ export class SteamLinkFlow {
   readonly revision = signal(0);
 
   constructor() {
+    // Spec 026: never offer an app update reload during a Steam link flow.
+    inject(UpdateSafety).hold(computed(() => this.handle() !== null || this.busy()), this.destroyRef);
     this.auth.subjectChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       this.operation++;
       this.forget();
