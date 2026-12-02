@@ -316,6 +316,10 @@ PlayLogEntry, but that action is out of scope for this feature.
 
 ### Covers
 
+> **Superseded 2026-12-02 by [Feature 029](../029-steam-cover-art/spec.md):** covers now
+> come from the Steam store capsule/header by AppID; the `img_logo_url` rule below is
+> historical. The never-override-user-covers rules still apply.
+
 Steam `GetOwnedGames` with `include_appinfo=true` may return `img_icon_url` and
 `img_logo_url` hashes. Feature 011 uses `img_logo_url` as the supported Steam image
 source for initial imported-game covers and ignores `img_icon_url` for covers

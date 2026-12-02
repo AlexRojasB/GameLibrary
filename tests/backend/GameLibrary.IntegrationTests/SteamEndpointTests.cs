@@ -986,20 +986,122 @@ public sealed class SteamEndpointTests : IClassFixture<SteamTestFactory>, IAsync
         Assert.Equal(123L, entry.SteamPlaytimeMinutes);
     }
 
+    private const string DotaPortrait = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/570/library_600x900_2x.jpg";
+    private const string DotaHeader = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/570/header.jpg";
+    private const string DotaLegacyLogo = "https://cdn.akamai.steamstatic.com/steam/apps/570/0123456789abcdef0123456789abcdef01234567.jpg";
+
     [Fact]
-    public async Task Import_uses_steam_logo_url_for_cover_when_available()
+    public async Task Import_uses_steam_portrait_capsule_by_app_id_for_cover()
     {
         var sub = NewSub();
         await LinkSteamAccount(sub);
-        _factory.FakeSteam.SetOwnedGames([new SteamOwnedGame(570, "Dota 2", 123, null, "logo_hash_123")]);
+        _factory.FakeSteam.SetOwnedGames([new SteamOwnedGame(570, "Dota 2", 123, null, null)]);
+        _factory.FakeSteam.ArtExists = _ => true;
         var client = ClientFor(sub);
 
         await client.PostAsJsonAsync("/steam/library/import", new { steamAppIds = new long[] { 570 } });
 
+        Assert.Equal(DotaPortrait, await SingleCoverAsync(sub));
+    }
+
+    [Fact]
+    public async Task Import_falls_back_to_steam_header_when_portrait_capsule_is_missing()
+    {
+        var sub = NewSub();
+        await LinkSteamAccount(sub);
+        _factory.FakeSteam.SetOwnedGames([new SteamOwnedGame(570, "Dota 2", 123, null, null)]);
+        _factory.FakeSteam.ArtExists = url => url == DotaHeader;
+        var client = ClientFor(sub);
+
+        await client.PostAsJsonAsync("/steam/library/import", new { steamAppIds = new long[] { 570 } });
+
+        Assert.Equal(DotaHeader, await SingleCoverAsync(sub));
+    }
+
+    [Fact]
+    public async Task Import_leaves_cover_empty_when_steam_artwork_is_unknown_and_next_sync_fills_it()
+    {
+        var sub = NewSub();
+        await LinkSteamAccount(sub);
+        _factory.FakeSteam.SetOwnedGames([new SteamOwnedGame(570, "Dota 2", 123, null, null)]);
+        _factory.FakeSteam.ArtExists = _ => null;
+        var client = ClientFor(sub);
+
+        var response = await client.PostAsJsonAsync("/steam/library/import", new { steamAppIds = new long[] { 570 } });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Null(await SingleCoverAsync(sub));
+        Assert.DoesNotContain(DotaHeader, _factory.FakeSteam.ArtLookups);
+
+        _factory.FakeSteam.ArtExists = _ => true;
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/steam/library/preview", null)).StatusCode);
+        Assert.Equal(DotaPortrait, await SingleCoverAsync(sub));
+    }
+
+    [Fact]
+    public async Task Sync_upgrades_legacy_steam_logo_cover_to_portrait_capsule()
+    {
+        var sub = NewSub();
+        await LinkSteamAccount(sub);
+        await SeedSteamGameAsync(sub, 570, DotaLegacyLogo);
+        _factory.FakeSteam.SetOwnedGames([new SteamOwnedGame(570, "Dota 2", 123, null, null)]);
+        _factory.FakeSteam.ArtExists = _ => true;
+        var client = ClientFor(sub);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/steam/library/preview", null)).StatusCode);
+
+        Assert.Equal(DotaPortrait, await SingleCoverAsync(sub));
+    }
+
+    [Fact]
+    public async Task Sync_does_not_replace_non_legacy_covers_or_look_them_up()
+    {
+        var sub = NewSub();
+        await LinkSteamAccount(sub);
+        const string manual = "https://cdn.akamai.steamstatic.com/steam/apps/570/header.jpg";
+        await SeedSteamGameAsync(sub, 570, manual);
+        _factory.FakeSteam.SetOwnedGames([new SteamOwnedGame(570, "Dota 2", 123, null, null)]);
+        _factory.FakeSteam.ArtExists = _ => true;
+        var client = ClientFor(sub);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/steam/library/preview", null)).StatusCode);
+
+        Assert.Equal(manual, await SingleCoverAsync(sub));
+        Assert.Empty(_factory.FakeSteam.ArtLookups);
+    }
+
+    private async Task<string?> SingleCoverAsync(string sub)
+    {
         await using var db = CreateDbContext();
         var library = await db.Libraries.SingleAsync(l => l.UserId == sub);
-        var game = await db.Games.SingleAsync(g => g.LibraryEntry.LibraryId == library.Id);
-        Assert.Equal("https://cdn.akamai.steamstatic.com/steam/apps/570/logo_hash_123.jpg", game.CoverImageUrl);
+        return (await db.Games.SingleAsync(g => g.LibraryEntry.LibraryId == library.Id)).CoverImageUrl;
+    }
+
+    private async Task SeedSteamGameAsync(string sub, uint appId, string? coverUrl)
+    {
+        await using var db = CreateDbContext();
+        var lib = await db.Libraries.SingleAsync(l => l.UserId == sub);
+        var steamPlatform = new Core.Platforms.Platform { Id = Guid.NewGuid(), LibraryId = lib.Id, Name = "Steam" };
+        db.Platforms.Add(steamPlatform);
+        var g = new Game
+        {
+            Id = Guid.NewGuid(),
+            GameType = GameType.VideoGame,
+            Name = "Dota 2",
+            CoverImageUrl = coverUrl,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+        var entry = new LibraryEntry
+        {
+            Id = Guid.NewGuid(),
+            LibraryId = lib.Id,
+            GameId = g.Id,
+            AcquisitionStatus = AcquisitionStatus.Owned,
+            SteamAppId = appId,
+        };
+        g.LibraryEntry = entry;
+        entry.GamePlatforms.Add(new Core.Games.GamePlatform { LibraryEntryId = entry.Id, PlatformId = steamPlatform.Id });
+        db.Games.Add(g);
+        await db.SaveChangesAsync();
     }
 
     [Fact]
@@ -1201,7 +1303,7 @@ public sealed class SteamEndpointTests : IClassFixture<SteamTestFactory>, IAsync
     }
 
     [Fact]
-    public async Task Import_without_steam_logo_uses_no_cover()
+    public async Task Import_without_steam_artwork_uses_no_cover()
     {
         var sub = NewSub();
         await LinkSteamAccount(sub);
@@ -1217,7 +1319,7 @@ public sealed class SteamEndpointTests : IClassFixture<SteamTestFactory>, IAsync
     }
 
     [Fact]
-    public async Task Import_with_steam_icon_but_no_logo_uses_no_cover()
+    public async Task Import_ignores_steam_icon_when_no_artwork_exists()
     {
         var sub = NewSub();
         await LinkSteamAccount(sub);

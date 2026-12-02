@@ -99,6 +99,34 @@ public sealed class SteamClient : ISteamClient
             && values.GetValueOrDefault("is_valid") == "true";
     }
 
+    public async Task<bool?> SteamArtExistsAsync(string steamArtUrl, CancellationToken ct)
+    {
+        // Only fixed Steam store-asset URLs built by Core; never a caller-supplied host.
+        if (!SteamCoverArt.IsSteamArtUrl(steamArtUrl) || !Uri.TryCreate(steamArtUrl, UriKind.Absolute, out var uri))
+            throw new ArgumentException("Not a Steam store asset URL.", nameof(steamArtUrl));
+
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Head, uri);
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (response.StatusCode == HttpStatusCode.OK)
+                return response.Content.Headers.ContentType?.MediaType?.StartsWith("image/", StringComparison.Ordinal) == true;
+            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden or HttpStatusCode.Gone)
+                return false;
+
+            _logger.LogInformation("Steam artwork lookup returned status {StatusCode}.", (int)response.StatusCode);
+            return null;
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (HttpRequestException)
+        {
+            return null;
+        }
+    }
+
     public async Task<IReadOnlyList<SteamOwnedGame>> GetOwnedGamesAsync(SteamOwnedGamesQuery query, CancellationToken ct)
     {
         var options = _options.CurrentValue;

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using GameLibrary.Api.Steam;
 using GameLibrary.Core.Steam;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -85,6 +86,11 @@ public sealed class FakeSteamClient : ISteamClient
 
     public void SetOwnedGames(IReadOnlyList<SteamOwnedGame> games) => _ownedGames = games;
 
+    // Default: Steam has no artwork, matching the pre-029 no-logo behavior.
+    public Func<string, bool?> ArtExists { get; set; } = _ => false;
+
+    public ConcurrentQueue<string> ArtLookups { get; } = new();
+
     public void Reset()
     {
         _verifyResult = true;
@@ -92,6 +98,8 @@ public sealed class FakeSteamClient : ISteamClient
         LastVerifyResult = false;
         LastVerifyParameters = new Dictionary<string, string?>();
         BeforeVerify = null;
+        ArtExists = _ => false;
+        ArtLookups.Clear();
     }
 
     public async Task<bool> VerifyOpenIdAsync(IReadOnlyDictionary<string, string?> parameters, CancellationToken ct)
@@ -100,6 +108,12 @@ public sealed class FakeSteamClient : ISteamClient
         LastVerifyParameters = new Dictionary<string, string?>(parameters);
         LastVerifyResult = _verifyResult;
         return _verifyResult;
+    }
+
+    public Task<bool?> SteamArtExistsAsync(string steamArtUrl, CancellationToken ct)
+    {
+        ArtLookups.Enqueue(steamArtUrl);
+        return Task.FromResult(ArtExists(steamArtUrl));
     }
 
     public Task<IReadOnlyList<SteamOwnedGame>> GetOwnedGamesAsync(SteamOwnedGamesQuery query, CancellationToken ct)
