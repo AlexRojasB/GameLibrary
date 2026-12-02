@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 // No backend, database, provider, email, or Steam process is needed.
 export default defineConfig({
   testDir: './e2e',
-  testMatch: ['authenticated-back-navigation.spec.ts', 'password-reset.spec.ts', 'back-navigation.spec.ts'],
+  testMatch: ['authenticated-back-navigation.spec.ts', 'password-reset.spec.ts', 'back-navigation.spec.ts', 'remember-me.spec.ts'],
   fullyParallel: false,
   retries: 0,
   workers: 1,

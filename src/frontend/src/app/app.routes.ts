@@ -7,6 +7,7 @@ import { Register } from './features/auth/register/register';
 import { ForgotPassword } from './features/auth/forgot-password/forgot-password';
 import { ResetPassword } from './features/auth/reset-password/reset-password';
 import { Home } from './features/auth/home/home';
+import { Account } from './features/auth/account/account';
 import { PlatformsList } from './features/platforms/platforms-list/platforms-list';
 import { LibraryPage } from './features/library/library-page/library-page';
 import { ManageHub } from './features/manage/manage-hub';
@@ -20,6 +21,7 @@ export const routes: Routes = [
   { path: 'forgot-password', component: ForgotPassword },
   { path: 'reset-password', component: ResetPassword },
   { path: 'health', component: HealthCheck },
+  { path: 'account', component: Account, canActivate: [authGuard] },
   { path: 'library', component: LibraryPage, canActivate: [authGuard] },
   { path: 'random-picker', loadComponent: () => import('./features/random-picker/random-picker-page/random-picker-page').then((module) => module.RandomPickerPage), canActivate: [authGuard] },
   { path: 'play-log', component: PlayLogPage, canActivate: [authGuard] },

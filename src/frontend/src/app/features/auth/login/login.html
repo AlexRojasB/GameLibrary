@@ -18,6 +18,17 @@
       </button>
     </div>
 
+    <div class="auth-form__options">
+      <label class="auth-form__check">
+        <input type="checkbox" formControlName="rememberSession" />
+        <span>Keep me signed in</span>
+      </label>
+      <label class="auth-form__check">
+        <input type="checkbox" formControlName="rememberEmail" />
+        <span>Remember my email</span>
+      </label>
+    </div>
+
     @if (error()) {
       <p class="auth-form__error" role="alert">{{ error() }}</p>
     }

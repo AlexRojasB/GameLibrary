@@ -70,4 +70,55 @@ describe('Login', () => {
     expect(text).toContain('Invalid email or password.');
     expect(router.url).toBe('/login');
   });
+
+  describe('GL-06 remember options', () => {
+    beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
+    afterEach(() => { localStorage.clear(); sessionStorage.clear(); });
+
+    const ok = { data: { session: createTestSession(), user: createTestSession().user }, error: null };
+    const check = (selector: string) => fixture.nativeElement.querySelector(`input[formcontrolname="${selector}"]`) as HTMLInputElement;
+    const toggle = (selector: string) => { check(selector).click(); fixture.detectChanges(); };
+
+    it('offers Keep me signed in (checked) and Remember my email (unchecked) as separate choices', () => {
+      configure(ok);
+      expect(check('rememberSession').checked).toBe(true);
+      expect(check('rememberEmail').checked).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Keep me signed in');
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Remember my email');
+    });
+
+    it('signs in for this tab only and remembers the email when chosen', async () => {
+      const router = configure(ok);
+      await router.navigateByUrl('/login');
+      toggle('rememberSession');
+      toggle('rememberEmail');
+
+      await submit('user@example.com', 'password');
+
+      expect(router.url).toBe('/');
+      expect(localStorage.getItem('game-library-remember-session')).toBe('false');
+      expect(localStorage.getItem('game-library-remembered-email')).toBe('user@example.com');
+    });
+
+    it('prefills a remembered email and forgets it as soon as the user opts out', () => {
+      localStorage.setItem('game-library-remembered-email', 'saved@example.com');
+      configure(ok);
+      expect((fixture.nativeElement.querySelector('#login-email') as HTMLInputElement).value).toBe('saved@example.com');
+      expect(check('rememberEmail').checked).toBe(true);
+
+      toggle('rememberEmail');
+
+      expect(localStorage.getItem('game-library-remembered-email')).toBeNull();
+    });
+
+    it('does not remember the email after a failed sign-in', async () => {
+      const router = configure({ data: { session: null }, error: { name: 'AuthApiError', message: 'Invalid login credentials', status: 400 } });
+      await router.navigateByUrl('/login');
+      toggle('rememberEmail');
+
+      await submit('user@example.com', 'wrong');
+
+      expect(localStorage.getItem('game-library-remembered-email')).toBeNull();
+    });
+  });
 });
