@@ -107,7 +107,7 @@ describe('SteamPage', () => {
     expect(text()).toContain('Linked Steam Account');
     expect(text()).toContain('76561198000000000');
     expect(text()).toContain('Unlink');
-    expect(text()).toContain('Preview Steam library');
+    expect(text()).toContain('Sync with Steam');
   });
 
   it('renders unlinked state without a link button even with stale linkAvailable true', () => {
@@ -162,19 +162,19 @@ describe('SteamPage', () => {
     fixture.detectChanges();
 
     const btn = button('.btn--primary');
-    expect(btn.textContent).toContain('Preview Steam library');
+    expect(btn.textContent).toContain('Sync with Steam');
 
     btn.click();
     fixture.detectChanges();
 
-    expect(btn.textContent).toContain('Loading');
+    expect(btn.textContent).toContain('Syncing');
 
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/preview`).flush({
       state: 'Success', candidates: [], message: null,
     });
     fixture.detectChanges();
 
-    expect(btn.textContent).toContain('Preview Steam library');
+    expect(btn.textContent).toContain('Sync with Steam');
   });
 
   it('preview candidates render with selectable checkboxes', () => {
@@ -196,6 +196,12 @@ describe('SteamPage', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('Dota 2');
+    expect(text()).toContain('1 game on Steam is not in your library yet.');
+    expect(text()).toContain('Playtime was updated for 1 game already in your library.');
+    expect(text()).not.toContain('Counter-Strike 2');
+    expect(checkboxesAll().length).toBe(1);
+
+    showImported();
     expect(text()).toContain('Counter-Strike 2');
     expect(text()).toContain('Already imported');
     const checkboxes = checkboxesAll();
@@ -233,7 +239,7 @@ describe('SteamPage', () => {
 
     clickButton('.btn--secondary');
     fixture.detectChanges();
-    expect(checkboxesAll().map((cb) => cb.checked)).toEqual([true, true, false]);
+    expect(checkboxesAll().map((cb) => cb.checked)).toEqual([true, true]);
     expect(button('.btn--secondary').textContent).toContain('Deselect all');
     expect(importButton().disabled).toBe(false);
 
@@ -257,6 +263,9 @@ describe('SteamPage', () => {
     loadPreview([
       { steamAppId: 440, name: 'TF2', playtimeForeverMinutes: null, alreadyImported: true },
     ]);
+    expect(text()).toContain('Your library is up to date with Steam.');
+    expect(checkboxesAll()).toHaveLength(0);
+    showImported();
 
     checkboxesAll()[0].click();
     fixture.componentInstance['onToggle'](440);
@@ -278,6 +287,7 @@ describe('SteamPage', () => {
       steamAppId: 1000 + i, name: `Game ${i}`, playtimeForeverMinutes: null, alreadyImported: i === 0,
     }));
     loadPreview(candidates);
+    showImported();
     checkboxesAll()[105].click();
     fixture.detectChanges();
     expect(button('.btn--secondary').textContent).toContain('Select up to 100');
@@ -474,7 +484,7 @@ describe('SteamPage', () => {
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/status`).flush(linkedStatus());
     fixture.detectChanges();
 
-    expect(checkboxesAll().map((cb) => cb.disabled)).toEqual([true, true, false, false, true]);
+    expect(checkboxesAll().map((cb) => cb.disabled)).toEqual([true, true, false, false]);
     expect(checkboxesAll().every((cb) => !cb.checked)).toBe(true);
     expect(importButton().disabled).toBe(true);
     expect(button('.btn--secondary').textContent).toContain('Select all');
@@ -485,7 +495,7 @@ describe('SteamPage', () => {
 
     clickButton('.btn--secondary');
     fixture.detectChanges();
-    expect(checkboxesAll().map((cb) => cb.checked)).toEqual([false, false, true, true, false]);
+    expect(checkboxesAll().map((cb) => cb.checked)).toEqual([false, false, true, true]);
     importButton().click();
     const retry = httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/import`);
     expect(retry.request.body).toEqual({ steamAppIds: [10, 20] });
@@ -516,7 +526,8 @@ describe('SteamPage', () => {
     });
     fixture.detectChanges();
     expect(text()).not.toContain('Import Summary');
-    expect(checkboxesAll().map((cb) => cb.disabled)).toEqual([true, false]);
+    expect(text()).not.toContain('Dota 2');
+    expect(checkboxesAll().map((cb) => cb.disabled)).toEqual([false]);
     expect(checkboxesAll().every((cb) => !cb.checked)).toBe(true);
     expect(importButton().disabled).toBe(true);
     expect(button('.btn--secondary').textContent).toContain('Select all');
@@ -556,7 +567,7 @@ describe('SteamPage', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('No Steam Account Linked');
-    expect(text()).not.toContain('Steam Library Preview');
+    expect(text()).not.toContain('New on Steam');
     expect(text()).not.toContain('Import Summary');
     expect(fixture.componentInstance['selected']().size).toBe(0);
     expect(fixture.componentInstance['hasSelectedSelectable']()).toBe(false);
@@ -686,6 +697,73 @@ describe('SteamPage', () => {
     expect(checkboxesAll()).toHaveLength(0);
   });
 
+  it('sync shows only games not yet in the library and keeps just-imported games visible', () => {
+    loadPreview();
+
+    expect(text()).toContain('2 games on Steam are not in your library yet.');
+    expect(text()).toContain('Show games already in my library (1)');
+    expect(text()).not.toContain('TF2');
+    expect(checkboxesAll()).toHaveLength(2);
+
+    checkboxesAll()[0].click();
+    fixture.detectChanges();
+    importButton().click();
+    httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/import`).flush({
+      imported: [{ steamAppId: 570, videoGameId: 'game-570', name: 'Dota 2' }],
+      alreadyImported: [], unavailable: [], invalid: [],
+    });
+    httpMock.expectOne(`${environment.apiBaseUrl}/steam/status`).flush(linkedStatus());
+    fixture.detectChanges();
+
+    expect(text()).toContain('Dota 2');
+    expect(checkboxesAll().map((cb) => cb.disabled)).toEqual([true, false]);
+    expect(text()).not.toContain('TF2');
+
+    showImported();
+    expect(text()).toContain('TF2');
+    expect(checkboxesAll()).toHaveLength(3);
+    showImported();
+    expect(text()).not.toContain('TF2');
+  });
+
+  it('sync with nothing new says the library is up to date and hides the import list until asked', () => {
+    loadPreview([
+      { steamAppId: 440, name: 'TF2', playtimeForeverMinutes: 50, alreadyImported: true },
+      { steamAppId: 730, name: 'CS2', playtimeForeverMinutes: 20, alreadyImported: true },
+    ]);
+
+    expect(text()).toContain('Your library is up to date with Steam. No new games found.');
+    expect(text()).toContain('Playtime was updated for 2 games already in your library.');
+    expect(checkboxesAll()).toHaveLength(0);
+    expect(importButton().disabled).toBe(true);
+    expect(button('.btn--secondary').disabled).toBe(false);
+    clickButton('.btn--secondary');
+    expect(fixture.componentInstance['selected']().size).toBe(0);
+  });
+
+  it('a new sync hides the imported list again and recomputes what is new', () => {
+    loadPreview();
+    showImported();
+    expect(checkboxesAll()).toHaveLength(3);
+
+    clickButton('.steam-card__actions .btn--primary');
+    httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/preview`).flush({
+      state: 'Success', message: null,
+      candidates: [
+        { steamAppId: 570, name: 'Dota 2', playtimeForeverMinutes: null, alreadyImported: true },
+        { steamAppId: 730, name: 'CS2', playtimeForeverMinutes: null, alreadyImported: true },
+        { steamAppId: 440, name: 'TF2', playtimeForeverMinutes: null, alreadyImported: true },
+        { steamAppId: 999, name: 'New Purchase', playtimeForeverMinutes: null, alreadyImported: false },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(text()).toContain('1 game on Steam is not in your library yet.');
+    expect(text()).toContain('New Purchase');
+    expect(checkboxesAll()).toHaveLength(1);
+    expect((fixture.nativeElement.querySelector('.steam-show-imported input') as HTMLInputElement).checked).toBe(false);
+  });
+
   it('401 shows error message', () => {
     fixture.detectChanges();
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/status`).flush(
@@ -712,6 +790,11 @@ describe('SteamPage', () => {
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/preview`).flush({
       state: 'Success', candidates, message: null,
     });
+    fixture.detectChanges();
+  }
+
+  function showImported(): void {
+    ((fixture.nativeElement as HTMLElement).querySelector('.steam-show-imported input') as HTMLInputElement).click();
     fixture.detectChanges();
   }
 

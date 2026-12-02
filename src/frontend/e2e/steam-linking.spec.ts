@@ -132,7 +132,7 @@ test('native provider return stages only, full-ID review survives refresh, expli
   expect(targets.filter(path => path === '/steam/link/v2/confirm')).toHaveLength(1);
   expect(targets.filter(path => !path.includes('/callback')).every(path => !path.includes('?'))).toBe(true);
   const preview = page.waitForResponse(response => response.url() === api + '/steam/library/preview' && response.request().method() === 'POST');
-  await page.getByRole('button', { name: 'Preview Steam library' }).click();
+  await page.getByRole('button', { name: 'Sync with Steam' }).click();
   expect((await preview).ok()).toBe(true);
   await expect(page.getByText('Dota 2', { exact: true })).toBeVisible();
   await page.locator('.steam-candidate').filter({ hasText: 'Dota 2' }).locator('input').check();

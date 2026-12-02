@@ -229,7 +229,7 @@ test('preserves an existing Steam link, previews library, and imports selected g
   await expect(page.getByText('Steam linking is temporarily unavailable.', { exact: false })).toHaveCount(0);
   await expect(page.getByText('SteamID64: 76561198000000000')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Preview Steam library' }).click();
+  await page.getByRole('button', { name: 'Sync with Steam' }).click();
   await expect(page.getByText('Dota 2')).toBeVisible();
   await expect(page.getByText('Counter-Strike 2')).toBeVisible();
   await expect(page.getByText('Team Fortress 2')).toBeVisible();
