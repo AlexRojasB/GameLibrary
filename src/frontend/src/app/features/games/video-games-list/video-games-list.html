@@ -63,7 +63,7 @@
             }
           </div>
           <div class="video-games__item-actions">
-            <button type="button" class="button button--secondary" (click)="openEdit(game)">Edit</button>
+            <button type="button" class="button button--secondary" [attr.data-edit-game-id]="game.id" (click)="openEdit(game)">Edit</button>
             <button type="button" class="button button--danger" (click)="onDelete(game)">Delete</button>
           </div>
         </li>

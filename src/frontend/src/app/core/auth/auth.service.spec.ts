@@ -139,6 +139,24 @@ describe('AuthService', () => {
     expect(auth.isAuthenticated()).toBe(false);
   });
 
+  it('keeps the same session snapshot when Supabase re-announces an unchanged session on tab return', async () => {
+    const stored = createTestSession();
+    const mock = createMockSupabase(stored);
+    TestBed.configureTestingModule({ providers: [{ provide: SUPABASE_CLIENT, useValue: mock.client }] });
+    const auth = TestBed.inject(AuthService);
+    await auth.initialize();
+    const snapshot = auth.session();
+
+    // A fresh object parsed from storage, as after returning from the camera app.
+    mock.emit('SIGNED_IN', { ...stored, user: { ...stored.user } });
+    expect(auth.session()).toBe(snapshot);
+
+    const refreshed = createTestSession({ access_token: 'refreshed-access-token' });
+    mock.emit('TOKEN_REFRESHED', refreshed);
+    expect(auth.session()).toBe(refreshed);
+    expect(auth.accessToken()).toBe('refreshed-access-token');
+  });
+
   it('increments generation synchronously for U→W→U/logout but not same-subject token refresh', async () => {
     const mock = createMockSupabase(createTestSession());
     TestBed.configureTestingModule({ providers: [{ provide: SUPABASE_CLIENT, useValue: mock.client }] });

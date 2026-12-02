@@ -122,6 +122,32 @@ describe('unified cover selector', () => {
     expect(fixture.componentInstance['localPreviewUrl']()).toBe('blob:selector-test');
   });
 
+  it('keeps Take photo usable when the same login refreshes its token while the camera is open', async () => {
+    configure();
+    const token = (iat: number) => `header.${btoa(JSON.stringify({ session_id: '11111111-1111-4111-8111-111111111111', iat }))}.signature`;
+    session.set({ user: { id: 'user-a' }, access_token: token(1) } as Session);
+    fixture.detectChanges();
+    const prepared = { file: new File(['png'], 'working.png'), width: 600, height: 900 };
+    prepare.mockResolvedValue(prepared);
+    vi.spyOn(fileInput(true), 'click').mockImplementation(() => undefined);
+    button('Take photo').click();
+    // Returning from the camera app re-announces/refreshes the session before the photo arrives.
+    options.mockReturnValue(new Subject<{ enabled: boolean }>());
+    session.set({ user: { id: 'user-a' }, access_token: token(2) } as Session);
+    fixture.detectChanges();
+    expect(button('Take photo').disabled).toBe(false);
+    await choose(new File(['camera'], 'camera.jpg', { type: 'image/jpeg' }), true);
+    expect(fixture.componentInstance['editorImage']()).toBe(prepared);
+    expect(prepare).toHaveBeenCalledOnce();
+  });
+
+  it('tells the user instead of silently dropping a photo when uploads are unavailable', async () => {
+    configure(false);
+    await choose(new File(['camera'], 'camera.jpg', { type: 'image/jpeg' }), true);
+    expect(prepare).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('could not be used right now');
+  });
+
   it('managed saved cover starts with an empty external control and no implicit removal', () => {
     configure();
     const changed = vi.fn();

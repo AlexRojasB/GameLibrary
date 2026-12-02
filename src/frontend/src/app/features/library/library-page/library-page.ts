@@ -8,6 +8,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { CoverImage } from '../../games/cover-image/cover-image';
 import { Genre } from '../../games/genres';
 import { GenresService } from '../../games/genres.service';
+import { editRequestState } from '../../games/edit-request';
 import type { AcquisitionStatus } from '../../games/acquisition-status';
 import type { InteractionType } from '../../games/board-game';
 import type { GameStatus } from '../../games/video-game';
@@ -185,7 +186,8 @@ export class LibraryPage implements OnDestroy {
   }
 
   protected edit(item: LibraryItem): void {
-    void this.router.navigateByUrl(item.gameType === 'VideoGame' ? '/video-games' : '/board-games');
+    // Open the specific game in edit mode on its Manage page.
+    void this.router.navigateByUrl(item.gameType === 'VideoGame' ? '/video-games' : '/board-games', { state: editRequestState(item.id) });
   }
 
   protected logPlay(item: LibraryItem): void {

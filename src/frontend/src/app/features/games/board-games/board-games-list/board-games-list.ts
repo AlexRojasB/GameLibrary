@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
+import { afterNextRender, Component, DestroyRef, effect, ElementRef, inject, Injector, signal, untracked, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { BackButton } from '../../../../shared/back-button/back-button';
 import { map } from 'rxjs';
@@ -12,6 +13,7 @@ import { BoardGameForm } from '../board-game-form/board-game-form';
 import { CoverSave, metadataChanged } from '../../covers/cover-save';
 import { CoverUploadsService } from '../../covers/cover-uploads.service';
 import { CoverImage } from '../../cover-image/cover-image';
+import { readEditRequest } from '../../edit-request';
 
 @Component({
   selector: 'app-board-games-list',
@@ -25,11 +27,16 @@ export class BoardGamesList {
   private readonly boardGamesService = inject(BoardGamesService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly coverSave = inject(CoverSave);
   private readonly coverUploads = inject(CoverUploadsService);
   private loadGeneration = 0;
+  private requestedEditId = readEditRequest(this.router);
 
   protected readonly loading = signal(true);
+  protected readonly search = signal('');
   protected readonly boardGames = signal<BoardGame[]>([]);
   protected readonly loadError = signal(false);
   protected readonly formOpen = signal(false);
@@ -45,8 +52,10 @@ export class BoardGamesList {
         account = current;
         untracked(() => {
           ++this.loadGeneration;
+          this.requestedEditId = null;
           this.closeForm();
           this.boardGames.set([]);
+          this.search.set('');
           this.editingGame.set(null);
           this.notice.set('');
           if (current !== null) this.load();
@@ -61,11 +70,12 @@ export class BoardGamesList {
     const account = this.coverSave.account();
     this.loading.set(true);
     this.loadError.set(false);
-    this.boardGamesService.list().subscribe({
+    this.boardGamesService.list(this.search()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (games) => {
         if (generation !== this.loadGeneration || account !== this.coverSave.account()) return;
         this.boardGames.set(games);
         this.loading.set(false);
+        this.openRequestedEdit(games);
       },
       error: (error: HttpErrorResponse) => {
         if (generation !== this.loadGeneration || account !== this.coverSave.account()) return;
@@ -77,6 +87,17 @@ export class BoardGamesList {
         this.loadError.set(true);
       },
     });
+  }
+
+  protected onSearch(value: string): void {
+    const previous = this.search().trim();
+    this.search.set(value);
+    if (value.trim() !== previous) this.load();
+  }
+
+  protected clearSearch(input: HTMLInputElement): void {
+    this.onSearch('');
+    input.focus();
   }
 
   openCreate(): void {
@@ -179,6 +200,27 @@ export class BoardGamesList {
         }
       }
     });
+  }
+
+  // Library's Edit lands here with the game to open, see edit-request.ts.
+  private openRequestedEdit(games: BoardGame[]): void {
+    const id = this.requestedEditId;
+    if (id === null) return;
+    this.requestedEditId = null;
+    const game = games.find((item) => item.id === id);
+    if (!game) {
+      this.notice.set('This board game no longer exists.');
+      return;
+    }
+    afterNextRender(() => {
+      if (this.formOpen() || !this.boardGames().includes(game)) return;
+      const button = [...this.host.nativeElement.querySelectorAll<HTMLElement>('[data-edit-game-id]')]
+        .find((element) => element.dataset['editGameId'] === id);
+      button?.scrollIntoView?.({ block: 'center' });
+      // Focus first so closing the editor returns focus to this game's card.
+      button?.focus();
+      this.openEdit(game);
+    }, { injector: this.injector });
   }
 
   protected handleSessionExpired(): void {
