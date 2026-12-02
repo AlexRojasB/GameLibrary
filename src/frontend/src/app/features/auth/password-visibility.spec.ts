@@ -103,7 +103,8 @@ describe.each(screens)('$name password visibility', screen => {
     button.click();
     await fixture.whenStable();
     expect(submit).toHaveBeenCalledTimes(1);
-    expect(auth[screen.method]).toHaveBeenCalledExactlyOnceWith('synthetic@example.test', 'synthetic-password');
+    // Login also passes the GL-06 Keep me signed in choice (checked by default).
+    expect(auth[screen.method]).toHaveBeenCalledExactlyOnceWith('synthetic@example.test', 'synthetic-password', ...(screen.name === 'login' ? [true] : []));
   });
 
   it('starts hidden in a fresh instance rather than persisting visibility', () => {
