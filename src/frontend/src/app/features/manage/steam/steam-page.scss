@@ -86,6 +86,19 @@
     }
   }
 
+  &-sync-summary {
+    font-weight: 600;
+  }
+
+  &-show-imported {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    color: var(--color-muted);
+    cursor: pointer;
+  }
+
   &-candidates {
     display: flex;
     flex-direction: column;

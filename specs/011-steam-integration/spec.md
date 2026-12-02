@@ -964,7 +964,7 @@ The Steam page shows:
   access is not configured.
 - `Link Steam account` action when unlinked.
 - Linked SteamID64 and `Unlink` action when linked.
-- `Preview Steam library` action when linked.
+- `Preview Steam library` action when linked (shown as `Sync with Steam` since Feature 028).
 - Candidate list with checkbox selection.
 - `Select all` / `Deselect all` toggle button above the candidate list.
 - Already-imported candidates disabled with visible label.

@@ -2,7 +2,7 @@
   <div class="page-hero">
     <p class="eyebrow">Steam</p>
     <h1>Steam Library</h1>
-    <p>Preview and import owned games from an existing linked Steam account.</p>
+    <p>Sync with your linked Steam account to find games you bought that aren't in your library yet, then pick which ones to import.</p>
   </div>
 
   @if (callbackNotice()) {
@@ -66,7 +66,7 @@
         </div>
         <div class="steam-card__actions">
           <button class="btn btn--primary" (click)="onPreview()" [disabled]="!status()!.importAvailable || previewing() || importing() || unlinking()">
-            {{ previewing() ? 'Loading…' : 'Preview Steam library' }}
+            {{ previewing() ? 'Syncing…' : 'Sync with Steam' }}
           </button>
           <button class="btn btn--danger" (click)="onUnlink()" [disabled]="unlinking() || importing() || previewing() || linking.busy()">
             {{ unlinking() ? 'Unlinking…' : 'Unlink' }}
@@ -96,7 +96,7 @@
     @if (candidates().length > 0) {
       <div class="steam-preview">
         <div class="steam-preview__header">
-          <h2>Steam Library Preview</h2>
+          <h2>New on Steam</h2>
           <button
             class="btn btn--secondary"
             (click)="onToggleAll()"
@@ -105,9 +105,25 @@
             {{ allSelectableSelected() ? 'Deselect all' : selectableCount() > maxImportGames ? 'Select up to 100' : 'Select all' }}
           </button>
         </div>
+        <p class="steam-sync-summary" role="status">
+          @if (newAtSyncCount() === 0) {
+            Your library is up to date with Steam. No new games found.
+          } @else {
+            {{ newAtSyncCount() }} {{ newAtSyncCount() === 1 ? 'game' : 'games' }} on Steam {{ newAtSyncCount() === 1 ? 'is' : 'are' }} not in your library yet.
+          }
+          @if (importedAtSync().size > 0) {
+            Playtime was updated for {{ importedAtSync().size }} {{ importedAtSync().size === 1 ? 'game' : 'games' }} already in your library.
+          }
+        </p>
+        @if (importedAtSync().size > 0) {
+          <label class="steam-show-imported">
+            <input type="checkbox" [checked]="showImported()" (change)="onToggleShowImported()" />
+            Show games already in my library ({{ importedAtSync().size }})
+          </label>
+        }
         <p role="status">{{ selectedCount() }} selected. Select at most {{ maxImportGames }} games per import; review each batch before importing.</p>
         <div class="steam-candidates">
-          @for (candidate of candidates(); track candidate.steamAppId) {
+          @for (candidate of visibleCandidates(); track candidate.steamAppId) {
             <label class="steam-candidate" [class.steam-candidate--imported]="candidate.alreadyImported">
               <input
                 type="checkbox"
