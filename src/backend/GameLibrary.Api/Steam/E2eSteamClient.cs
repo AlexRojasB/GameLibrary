@@ -27,6 +27,9 @@ public sealed class E2eSteamClient : ISteamClient
         return Convert.ToBase64String(HMACSHA256.HashData(Encoding.UTF8.GetBytes(AssertionKey), Encoding.UTF8.GetBytes(message)));
     }
 
+    // E2E never contacts Steam; imported fixtures keep the no-artwork behavior.
+    public Task<bool?> SteamArtExistsAsync(string steamArtUrl, CancellationToken ct) => Task.FromResult<bool?>(false);
+
     public Task<IReadOnlyList<SteamOwnedGame>> GetOwnedGamesAsync(SteamOwnedGamesQuery query, CancellationToken ct)
     {
         IReadOnlyList<SteamOwnedGame> games =

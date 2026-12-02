@@ -39,6 +39,7 @@ public sealed class SteamV2Provider : ISteamClient
     }
     public Task<IReadOnlyList<SteamOwnedGame>> GetOwnedGamesAsync(SteamOwnedGamesQuery query, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<SteamOwnedGame>>([]);
+    public Task<bool?> SteamArtExistsAsync(string steamArtUrl, CancellationToken ct) => Task.FromResult<bool?>(false);
     public void Spend(string nonce) => _spent.TryAdd(nonce, 0);
 }
 

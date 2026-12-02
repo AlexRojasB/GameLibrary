@@ -79,5 +79,8 @@ public sealed class SteamLinkRetirementTests
 
         public Task<IReadOnlyList<SteamOwnedGame>> GetOwnedGamesAsync(SteamOwnedGamesQuery query, CancellationToken ct) =>
             throw new InvalidOperationException("Retired linking must never contact a provider.");
+
+        public Task<bool?> SteamArtExistsAsync(string steamArtUrl, CancellationToken ct) =>
+            throw new InvalidOperationException("Retired linking must never contact a provider.");
     }
 }
