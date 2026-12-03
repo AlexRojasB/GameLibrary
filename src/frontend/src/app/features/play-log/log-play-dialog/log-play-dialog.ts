@@ -36,6 +36,12 @@ export class LogPlayDialog {
   protected readonly validationError = signal('');
   protected readonly serverError = signal('');
   protected readonly pending = signal(false);
+  protected readonly durationPresets = [
+    { minutes: 30, label: '30 min' },
+    { minutes: 60, label: '1 h' },
+    { minutes: 90, label: '1 h 30' },
+    { minutes: 120, label: '2 h' },
+  ] as const;
 
   protected readonly form = new FormGroup({
     playedAt: new FormControl('', { nonNullable: true }),
@@ -77,6 +83,11 @@ export class LogPlayDialog {
 
   close(): void {
     this.closeDialog();
+  }
+
+  protected setDuration(minutes: number): void {
+    this.form.controls.durationMinutes.setValue(minutes);
+    this.form.controls.durationMinutes.markAsDirty();
   }
 
   protected submit(): void {

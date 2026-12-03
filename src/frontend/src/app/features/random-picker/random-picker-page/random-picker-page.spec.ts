@@ -281,6 +281,10 @@ describe('RandomPickerPage current-round recovery', () => {
     load({ ...proposal(), result: null, state });
     expect(text()).toContain(state === 'NO_CANDIDATES' ? 'No owned games match' : 'All matching games already shown');
     expect(page()['visibleHistory']()).toEqual([video]);
+    if (state === 'NO_CANDIDATES') {
+      const library = (fixture.nativeElement as HTMLElement).querySelector('.random-picker__empty-actions a') as HTMLAnchorElement;
+      expect(library.textContent?.trim()).toBe('Open Library');
+    }
   });
 
   it('does not promote read-only history when the saved proposal is no longer eligible', () => {

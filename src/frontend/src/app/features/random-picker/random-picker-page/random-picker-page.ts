@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -37,7 +38,7 @@ const MODES: { value: RandomPickerMode; label: string }[] = [
 
 @Component({
   selector: 'app-random-picker-page',
-  imports: [CoverImage, PickerInsights, GameStatusLabelPipe, PickerReel],
+  imports: [CoverImage, PickerInsights, GameStatusLabelPipe, PickerReel, RouterLink],
   templateUrl: './random-picker-page.html',
   styleUrl: './random-picker-page.scss',
 })

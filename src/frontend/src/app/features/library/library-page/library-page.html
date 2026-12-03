@@ -147,8 +147,8 @@
   } @else if (items().length === 0 && !hasActiveCriteria()) {
     <div class="library__empty surface-card">
       <p>No games in your library yet.</p>
-      <a routerLink="/video-games">Add video games</a>
-      <a routerLink="/board-games">Add board games</a>
+      <a class="button button--primary" routerLink="/video-games">Add video games</a>
+      <a class="button button--secondary" routerLink="/board-games">Add board games</a>
     </div>
   } @else if (items().length === 0) {
     <div class="library__empty surface-card">

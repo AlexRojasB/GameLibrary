@@ -150,6 +150,12 @@
       <div class="random-picker__empty">
         <h2>No owned games match</h2>
         <p>No owned games match the current mode and filters. Modify or clear filters and try again.</p>
+        <div class="random-picker__empty-actions">
+          @if (hasActiveFilters()) {
+            <button type="button" class="button button--secondary" (click)="clearFilters()" [disabled]="!ready()">Clear all filters</button>
+          }
+          <a class="button button--ghost" routerLink="/library">Open Library</a>
+        </div>
       </div>
     } @else if (currentState() === 'ALL_ALREADY_SHOWN') {
       <div class="random-picker__empty">

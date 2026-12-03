@@ -73,6 +73,21 @@ describe('LogPlayDialog', () => {
     expect(text(fixture)).not.toContain('Hades');
   });
 
+  it('fills the duration from a quick preset', () => {
+    component.open({ id: 'game-1', name: 'Hades' });
+    fixture.detectChanges();
+    const presets = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.log-play-dialog__preset')] as HTMLButtonElement[];
+    expect(presets.map((preset) => preset.textContent?.trim())).toEqual(['30 min', '1 h', '1 h 30', '2 h']);
+
+    presets[2].click();
+    fixture.detectChanges();
+    expect(((fixture.nativeElement as HTMLElement).querySelector('input[type="number"]') as HTMLInputElement).value).toBe('90');
+    expect(presets[2].getAttribute('aria-pressed')).toBe('true');
+
+    ((fixture.nativeElement as HTMLElement).querySelector('button[type="submit"]') as HTMLButtonElement).click();
+    expect(createSubmitted?.durationMinutes).toBe(90);
+  });
+
   it('allows an omitted duration', () => {
     component.open({ id: 'game-1', name: 'Hades' });
     fixture.detectChanges();
