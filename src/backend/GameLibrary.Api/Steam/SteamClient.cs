@@ -203,7 +203,7 @@ public sealed class SteamClient : ISteamClient
             : null;
     }
 
-    // Fixed public Steam store service; only AppIDs are caller-supplied (spec 032). No key.
+    // Fixed public Steam store service; only AppIDs are caller-supplied (spec 034). No key.
     internal const string StoreBrowseItemsUrl = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/";
     private const int MaxStoreItemsBytes = 1024 * 1024;
     private const int StoreAppTypeDemo = 1;

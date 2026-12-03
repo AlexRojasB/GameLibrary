@@ -15,7 +15,7 @@ public interface ISteamClient
     // error), which leaves the game for a later sync.
     Task<IReadOnlyList<SteamStoreGenre>?> GetStoreGenresAsync(uint appId, CancellationToken ct);
 
-    // Steam store app types for a batch of AppIDs (spec 032). AppIDs Steam does not know,
+    // Steam store app types for a batch of AppIDs (spec 034). AppIDs Steam does not know,
     // and every AppID of a batch that failed, are left out: the caller falls back to the name.
     Task<IReadOnlyDictionary<uint, SteamStoreAppType>> GetStoreAppTypesAsync(IReadOnlyList<uint> appIds, CancellationToken ct);
 }

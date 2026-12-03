@@ -1069,7 +1069,7 @@ public sealed class SteamEndpointTests : IClassFixture<SteamTestFactory>, IAsync
         Assert.Empty(_factory.FakeSteam.ArtLookups);
     }
 
-    #region Steam demos (spec 032)
+    #region Steam demos (spec 034)
 
     [Fact]
     public async Task Preview_marks_demos_from_store_metadata_with_name_fallback()

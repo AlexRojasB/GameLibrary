@@ -95,7 +95,7 @@ public class SteamIntegrationService
     public Task<SteamImportResult> ImportAsync(string userId, IReadOnlyList<long>? requestedAppIds, CancellationToken ct) =>
         ImportAsync(userId, requestedAppIds, includeDemos: false, ct);
 
-    // Demos are imported only when includeDemos is true (spec 032). Otherwise a selected
+    // Demos are imported only when includeDemos is true (spec 034). Otherwise a selected
     // demo that is not already in the Library is reported in ExcludedDemos and not created.
     public async Task<SteamImportResult> ImportAsync(
         string userId, IReadOnlyList<long>? requestedAppIds, bool includeDemos, CancellationToken ct)
@@ -359,7 +359,7 @@ public class SteamIntegrationService
         return genres;
     }
 
-    // Batched store type lookups (spec 032). A failed or timed-out batch leaves its AppIDs
+    // Batched store type lookups (spec 034). A failed or timed-out batch leaves its AppIDs
     // out, so the caller falls back to the name for them; it never fails the sync/import.
     private async Task<IReadOnlyDictionary<uint, SteamStoreAppType>> ResolveStoreAppTypesAsync(
         IReadOnlyList<uint> appIds, CancellationToken ct)

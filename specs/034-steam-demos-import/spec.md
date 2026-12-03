@@ -1,4 +1,4 @@
-# 032 — Steam demos: excluded by default, explicit opt-in (GL-19)
+# 034 — Steam demos: excluded by default, explicit opt-in (GL-19)
 
 Status: **Implemented** (2026-12-03). Refines Feature 011 import and Feature 028 sync.
 No schema, migration, configuration or feature-flag change.

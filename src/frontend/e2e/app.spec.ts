@@ -249,7 +249,7 @@ test('preserves an existing Steam link, previews library, and imports selected g
   await expect(candidateCheckboxes.nth(0)).not.toBeChecked();
   await expect(candidateCheckboxes.nth(1)).not.toBeChecked();
   await expect(candidateCheckboxes.nth(2)).toBeChecked();
-  // Spec 032: the fixture demo (store type demo, no "Demo" in its name) stays hidden until asked.
+  // Spec 034: the fixture demo (store type demo, no "Demo" in its name) stays hidden until asked.
   await expect(page.getByText('Starfall Trial')).toHaveCount(0);
   await page.getByLabel('Include demos (1)').check();
   await expect(page.locator('.steam-candidate').filter({ hasText: 'Starfall Trial' })).toContainText('Demo');

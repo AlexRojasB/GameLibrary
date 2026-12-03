@@ -59,7 +59,7 @@ export class SteamPage implements OnInit, OnDestroy {
   /** AppIDs that were already in the Library when the last sync returned. Hidden by default. */
   protected readonly importedAtSync = signal<ReadonlySet<number>>(new Set());
   protected readonly showImported = signal(false);
-  /** Spec 032: demos stay hidden and are not imported unless the owner opts in. */
+  /** Spec 034: demos stay hidden and are not imported unless the owner opts in. */
   protected readonly includeDemos = signal(false);
   /** Demos found by the last sync that are not in the Library yet. */
   protected readonly newDemoCount = computed(() =>

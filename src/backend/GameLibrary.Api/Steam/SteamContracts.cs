@@ -23,7 +23,7 @@ public sealed record SteamPreviewCandidateResponse(
     bool AlreadyImported,
     bool IsDemo);
 
-// IncludeDemos defaults to false: demos are imported only on explicit request (spec 032).
+// IncludeDemos defaults to false: demos are imported only on explicit request (spec 034).
 public sealed record SteamImportRequest(IReadOnlyList<long>? SteamAppIds, bool IncludeDemos = false);
 
 public sealed record SteamImportResponse(

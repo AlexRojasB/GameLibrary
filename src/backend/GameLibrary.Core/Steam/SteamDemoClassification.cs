@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace GameLibrary.Core.Steam;
 
-// Feature 032 (GL-19): what Steam's store says an AppID is. Only the demo/not-demo
+// Feature 034 (GL-19): what Steam's store says an AppID is. Only the demo/not-demo
 // distinction matters to the Library; every other store type is a regular app.
 public enum SteamStoreAppType
 {
@@ -10,7 +10,7 @@ public enum SteamStoreAppType
     NotDemo,
 }
 
-// Feature 032 (GL-19): demos are excluded from Steam import unless the owner explicitly
+// Feature 034 (GL-19): demos are excluded from Steam import unless the owner explicitly
 // asks for them. Steam store metadata decides when it is known; when the store lookup
 // fails or Steam does not know the app, the name decides. The fallback only ever
 // hides an app behind the explicit "Include demos" option, never deletes or drops it.
