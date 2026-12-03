@@ -16,14 +16,37 @@
     border-radius: var(--radius-card);
     overflow-wrap: anywhere;
 
+    h3 {
+      margin-top: 0;
+    }
+  }
+
+  // Cover on the left, title and Log Play Time on the right (GL-31).
+  &__selected {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+
     app-cover-image {
       display: block;
+      flex: 0 0 6rem;
       width: 6rem;
       aspect-ratio: 2 / 3;
     }
   }
 
+  &__selected-info {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
   &__selected-name {
+    margin: 0;
+    font-size: 1.15rem;
     font-weight: 700;
   }
 

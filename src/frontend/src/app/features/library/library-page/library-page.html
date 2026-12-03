@@ -74,10 +74,17 @@
         </select>
       </label>
 
-      <label class="library__family-filter">
-        <input type="checkbox" [checked]="filters().familyFriendlyOnly" (change)="onFamilyFriendlyOnly($any($event.target).checked)" />
-        Family friendly only
-      </label>
+      <div class="library__checks">
+        <label class="library__family-filter">
+          <input type="checkbox" [checked]="filters().familyFriendlyOnly" (change)="onFamilyFriendlyOnly($any($event.target).checked)" />
+          Family friendly only
+        </label>
+
+        <label class="library__family-filter library__picker-filter">
+          <input type="checkbox" [checked]="filters().hidePickerExcluded" (change)="onHidePickerExcluded($any($event.target).checked)" />
+          Hide games excluded from Picker
+        </label>
+      </div>
 
     @if (showVideoFilters()) {
       <fieldset>

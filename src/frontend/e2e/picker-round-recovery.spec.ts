@@ -21,12 +21,12 @@ test('Skip survives leaving Picker, reload and sign-in; Select closes the round 
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(current.getByRole('heading')).not.toHaveText(first);
   const second = await current.getByRole('heading').innerText();
-  const history = page.getByRole('region', { name: 'Shown history', exact: true });
-  await expect(history.getByRole('heading', { name: first, exact: true })).toBeVisible();
+  const history = page.getByRole('region', { name: 'In progress', exact: true });
+  await expect(history.getByText(first, { exact: true })).toBeVisible();
 
   async function expectRecovered() {
     await expect(current.getByRole('heading')).toHaveText(second);
-    await expect(history.getByRole('heading', { name: first, exact: true })).toBeVisible();
+    await expect(history.getByText(first, { exact: true })).toBeVisible();
     await expect(page.getByLabel('Mode')).toHaveValue('All');
     await expect(page.getByText('1 picker filter active.', { exact: true })).toBeVisible();
     await expect(history.getByRole('button', { name: 'Select Game', exact: true })).toHaveCount(0);
@@ -48,14 +48,14 @@ test('Skip survives leaving Picker, reload and sign-in; Select closes the round 
   await current.getByRole('button', { name: 'Select Game', exact: true }).click();
   await expect(page.getByText(`${second} selected for Currently Playing. Find it on Home.`, { exact: true })).toBeVisible();
   await expect(history).toHaveCount(0);
-  await page.getByRole('link', { name: 'History', exact: true }).click();
-  const round = page.locator('.picker-history__round').first();
-  await expect(round.getByRole('heading', { name: `Selected ${second}`, exact: true })).toBeVisible();
-  await expect(round).toContainText('2 suggestions');
-  const rows = round.locator('.picker-history__suggestion');
-  await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText(first);
-  await expect(rows.nth(0)).toContainText('Skipped');
-  await expect(rows.nth(1)).toContainText(second);
-  await expect(rows.nth(1).locator('.picker-history__disposition')).toHaveText('Selected');
+  // GL-29: the closed round shows inline under the Picker, selected game first, then the skipped one.
+  const round = page.getByRole('region', { name: 'Recent rounds', exact: true }).locator('.picker-insights__round').first();
+  await expect(round).toHaveAttribute('aria-label', `Selected ${second} round`);
+  const games = round.locator('.picker-insights__game');
+  await expect(games).toHaveCount(2);
+  await expect(games.nth(0)).toHaveClass(/picker-insights__game--selected/);
+  await expect(games.nth(0)).toContainText(second);
+  await expect(games.nth(1)).toHaveClass(/picker-insights__game--skipped/);
+  await expect(games.nth(1)).toContainText(first);
+  await expect(page.getByRole('region', { name: 'Picker stats', exact: true })).toContainText('Skip rate');
 });

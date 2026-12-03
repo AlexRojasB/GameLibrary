@@ -31,6 +31,7 @@ public class LibraryController : ControllerBase
         [FromQuery] IReadOnlyList<string>? gameStatuses,
         [FromQuery] string? familyFriendlyOnly,
         [FromQuery] string? sort,
+        [FromQuery] string? hidePickerExcluded,
         CancellationToken ct)
     {
         var userId = User.GetSupabaseUserId();
@@ -50,7 +51,8 @@ public class LibraryController : ControllerBase
             interactionTypes,
             gameStatuses,
             familyFriendlyOnly,
-            sort);
+            sort,
+            hidePickerExcluded);
 
         try
         {

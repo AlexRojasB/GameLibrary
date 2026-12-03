@@ -13,7 +13,8 @@ public sealed record LibraryQueryRequest(
     IReadOnlyList<string>? InteractionTypes,
     IReadOnlyList<string>? GameStatuses,
     string? FamilyFriendlyOnly,
-    string? Sort);
+    string? Sort,
+    string? HidePickerExcluded = null);
 
 public enum LibrarySort
 {
@@ -35,7 +36,8 @@ public sealed record LibraryQuery(
     IReadOnlyList<InteractionType> InteractionTypes,
     IReadOnlyList<GameStatus> GameStatuses,
     bool FamilyFriendlyOnly,
-    LibrarySort Sort);
+    LibrarySort Sort,
+    bool HidePickerExcluded = false);
 
 public sealed record LibraryItemView(
     Guid Id,

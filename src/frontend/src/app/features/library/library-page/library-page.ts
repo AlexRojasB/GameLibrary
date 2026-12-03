@@ -142,6 +142,11 @@ export class LibraryPage implements OnDestroy {
     this.load();
   }
 
+  protected onHidePickerExcluded(checked: boolean): void {
+    this.patchFilters({ hidePickerExcluded: checked });
+    this.load();
+  }
+
   protected onPlayerCount(value: string): void {
     this.patchFilters({ playerCount: value === '' ? null : Number(value) });
     this.load();
@@ -343,6 +348,7 @@ function emptyFilters(): LibraryFilterState {
     interactionTypes: [],
     gameStatuses: [],
     familyFriendlyOnly: false,
+    hidePickerExcluded: false,
   };
 }
 
@@ -357,7 +363,8 @@ function hasActiveCriteria(filters: LibraryFilterState): boolean {
     filters.playerCount !== null ||
     filters.interactionTypes.length > 0 ||
     filters.gameStatuses.length > 0 ||
-    filters.familyFriendlyOnly
+    filters.familyFriendlyOnly ||
+    filters.hidePickerExcluded
   );
 }
 
@@ -382,6 +389,7 @@ function activeFilterCount(filters: LibraryFilterState): number {
     filters.interactionTypes.length > 0,
     filters.gameStatuses.length > 0,
     filters.familyFriendlyOnly,
+    filters.hidePickerExcluded,
   ].filter(Boolean).length;
 }
 

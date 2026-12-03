@@ -20,11 +20,15 @@
               <article class="home__slot" [attr.aria-label]="'Currently Playing ' + slot.label">
                 <h3>{{ slot.label }}</h3>
                 @if (slot.item; as item) {
-                  <app-cover-image [coverImageUrl]="item.coverImageUrl" [coverUploadId]="item.coverUploadId"
-                    [alt]="item.name + ' cover'" />
-                  <p class="home__selected-name">{{ item.name }}</p>
-                  <button type="button" class="button button--secondary" (click)="logPlayTime(item)"
-                    [disabled]="logPendingGameId() !== null">Log Play Time</button>
+                  <div class="home__selected">
+                    <app-cover-image [coverImageUrl]="item.coverImageUrl" [coverUploadId]="item.coverUploadId"
+                      [alt]="item.name + ' cover'" />
+                    <div class="home__selected-info">
+                      <p class="home__selected-name">{{ item.name }}</p>
+                      <button type="button" class="button button--secondary" (click)="logPlayTime(item)"
+                        [disabled]="logPendingGameId() !== null">Log Play Time</button>
+                    </div>
+                  </div>
                 } @else {
                   <p>No {{ slot.label.toLowerCase() }} selected.</p>
                   <a routerLink="/random-picker">Select a game from the Picker</a>

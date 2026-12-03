@@ -73,9 +73,8 @@ export class PickerRoundService {
       this.receipt(revision)).pipe(map(response => response.round)));
   }
 
-  history(cursor: string | null): Observable<PickerHistoryPage> {
-    const query = cursor === null ? '' : `?cursor=${encodeURIComponent(cursor)}`;
-    return this.http.get<PickerHistoryPage>(`${this.base}/history${query}`);
+  history(limit: number): Observable<PickerHistoryPage> {
+    return this.http.get<PickerHistoryPage>(`${this.base}/history?limit=${limit}`);
   }
 
   stats(): Observable<PickerStats> {

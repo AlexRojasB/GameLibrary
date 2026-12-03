@@ -40,4 +40,5 @@ export interface LibraryFilterState {
   interactionTypes: InteractionType[];
   gameStatuses: GameStatus[];
   familyFriendlyOnly: boolean;
+  hidePickerExcluded: boolean;
 }
