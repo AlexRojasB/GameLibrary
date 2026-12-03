@@ -30,6 +30,19 @@
   box-shadow: var(--shadow-card);
 }
 
+.picker-reel__cover.is-shown {
+  opacity: 0.55;
+  filter: grayscale(0.4);
+}
+
+:host(.is-landed) .picker-reel__cover.is-result {
+  animation: picker-reel-ping 0.45s ease-out;
+}
+
+@keyframes picker-reel-ping {
+  40% { transform: translateY(-0.35rem) scale(1.05); }
+}
+
 .picker-reel__frame {
   position: absolute;
   top: 0.75rem;
@@ -52,5 +65,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .picker-reel__strip.is-landing { transition: none; }
-  :host(.is-landed) .picker-reel__frame { animation: none; }
+  :host(.is-landed) .picker-reel__frame,
+  :host(.is-landed) .picker-reel__cover.is-result { animation: none; }
 }
