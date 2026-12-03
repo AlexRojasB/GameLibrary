@@ -25,4 +25,14 @@ public class SteamCoverArtTests
     [InlineData(null, 570u, false)]
     public void Recognizes_only_the_feature_011_logo_url_for_the_same_app(string? url, uint appId, bool expected) =>
         Assert.Equal(expected, SteamCoverArt.IsLegacyLogoUrl(url, appId));
+
+    [Fact]
+    public void Builds_store_asset_urls_only_for_the_same_app()
+    {
+        Assert.Equal("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/570/ab/header.jpg?t=1",
+            SteamCoverArt.FromStoreAsset(570, "steam/apps/570/ab/${FILENAME}?t=1", "header.jpg"));
+        Assert.Null(SteamCoverArt.FromStoreAsset(571, "steam/apps/570/${FILENAME}", "header.jpg"));
+        Assert.Null(SteamCoverArt.FromStoreAsset(570, null, "header.jpg"));
+        Assert.Null(SteamCoverArt.FromStoreAsset(570, "steam/apps/570/${FILENAME}", null));
+    }
 }

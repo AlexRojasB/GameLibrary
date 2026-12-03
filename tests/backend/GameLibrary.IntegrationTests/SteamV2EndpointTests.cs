@@ -44,6 +44,8 @@ public sealed class SteamV2Provider : ISteamClient
         Task.FromResult<IReadOnlyList<SteamStoreGenre>?>([]);
     public Task<IReadOnlyDictionary<uint, SteamStoreAppType>> GetStoreAppTypesAsync(IReadOnlyList<uint> appIds, CancellationToken ct) =>
         Task.FromResult<IReadOnlyDictionary<uint, SteamStoreAppType>>(new Dictionary<uint, SteamStoreAppType>());
+    public Task<IReadOnlyDictionary<uint, SteamStoreArt>> GetStoreArtAsync(IReadOnlyList<uint> appIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<uint, SteamStoreArt>>(new Dictionary<uint, SteamStoreArt>());
     public void Spend(string nonce) => _spent.TryAdd(nonce, 0);
 }
 

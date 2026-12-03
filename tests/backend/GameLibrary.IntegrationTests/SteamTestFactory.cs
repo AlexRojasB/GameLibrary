@@ -89,6 +89,11 @@ public sealed class FakeSteamClient : ISteamClient
     // Default: Steam has no artwork, matching the pre-029 no-logo behavior.
     public Func<string, bool?> ArtExists { get; set; } = _ => false;
 
+    // Default: the store service reports no artwork (spec 037), so fixed URLs are used.
+    public Func<uint, SteamStoreArt?> StoreArt { get; set; } = _ => null;
+
+    public ConcurrentQueue<List<uint>> StoreArtLookups { get; } = new();
+
     public ConcurrentQueue<string> ArtLookups { get; } = new();
 
     // Default: Steam store has no genres (pre-030 behavior). null = unknown.
@@ -114,6 +119,18 @@ public sealed class FakeSteamClient : ISteamClient
         GenreLookups.Clear();
         StoreAppTypes = _ => null;
         AppTypeLookups.Clear();
+        StoreArt = _ => null;
+        StoreArtLookups.Clear();
+    }
+
+    public Task<IReadOnlyDictionary<uint, SteamStoreArt>> GetStoreArtAsync(IReadOnlyList<uint> appIds, CancellationToken ct)
+    {
+        StoreArtLookups.Enqueue(appIds.ToList());
+        IReadOnlyDictionary<uint, SteamStoreArt> result = appIds
+            .Select(appId => (appId, art: StoreArt(appId)))
+            .Where(x => x.art is not null)
+            .ToDictionary(x => x.appId, x => x.art!);
+        return Task.FromResult(result);
     }
 
     public Task<IReadOnlyDictionary<uint, SteamStoreAppType>> GetStoreAppTypesAsync(IReadOnlyList<uint> appIds, CancellationToken ct)

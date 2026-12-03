@@ -1069,6 +1069,98 @@ public sealed class SteamEndpointTests : IClassFixture<SteamTestFactory>, IAsync
         Assert.Empty(_factory.FakeSteam.ArtLookups);
     }
 
+    private const string HashedPortrait = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/570/ab12cd/library_600x900_2x.jpg?t=17";
+
+    [Fact]
+    public async Task Sync_uses_exact_store_artwork_url_without_fixed_url_lookups()
+    {
+        var sub = NewSub();
+        await LinkSteamAccount(sub);
+        await SeedSteamGameAsync(sub, 570, null);
+        _factory.FakeSteam.SetOwnedGames([new SteamOwnedGame(570, "Dota 2", 123, null, null)]);
+        _factory.FakeSteam.StoreArt = appId => appId == 570 ? new SteamStoreArt(HashedPortrait, null, null) : null;
+        _factory.FakeSteam.ArtExists = _ => true;
+        var client = ClientFor(sub);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/steam/library/preview", null)).StatusCode);
+
+        Assert.Equal(HashedPortrait, await SingleCoverAsync(sub));
+        Assert.Empty(_factory.FakeSteam.ArtLookups);
+    }
+
+    [Fact]
+    public async Task Sync_uses_store_header_when_store_has_no_portrait()
+    {
+        var sub = NewSub();
+        await LinkSteamAccount(sub);
+        await SeedSteamGameAsync(sub, 570, null);
+        _factory.FakeSteam.SetOwnedGames([new SteamOwnedGame(570, "Dota 2", 123, null, null)]);
+        const string header = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/570/ab12cd/header.jpg";
+        _factory.FakeSteam.StoreArt = appId => appId == 570 ? new SteamStoreArt(null, header, null) : null;
+        var client = ClientFor(sub);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/steam/library/preview", null)).StatusCode);
+
+        Assert.Equal(header, await SingleCoverAsync(sub));
+    }
+
+    [Fact]
+    public async Task Sync_falls_back_to_fixed_urls_when_store_service_has_no_artwork()
+    {
+        var sub = NewSub();
+        await LinkSteamAccount(sub);
+        await SeedSteamGameAsync(sub, 570, null);
+        _factory.FakeSteam.SetOwnedGames([new SteamOwnedGame(570, "Dota 2", 123, null, null)]);
+        _factory.FakeSteam.ArtExists = url => url == DotaHeader;
+        var client = ClientFor(sub);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/steam/library/preview", null)).StatusCode);
+
+        Assert.Equal(DotaHeader, await SingleCoverAsync(sub));
+        Assert.Contains(_factory.FakeSteam.StoreArtLookups, batch => batch.Contains(570u));
+    }
+
+    [Fact]
+    public async Task Demo_without_artwork_uses_the_full_games_cover()
+    {
+        var sub = NewSub();
+        await LinkSteamAccount(sub);
+        await SeedSteamGameAsync(sub, 5198350, null);
+        _factory.FakeSteam.SetOwnedGames([new SteamOwnedGame(5198350, "Game Demo", 5, null, null)]);
+        _factory.FakeSteam.StoreArt = appId => appId switch
+        {
+            5198350 => new SteamStoreArt(null, null, 570),
+            570 => new SteamStoreArt(HashedPortrait, null, null),
+            _ => null,
+        };
+        var client = ClientFor(sub);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/steam/library/preview", null)).StatusCode);
+
+        Assert.Equal(HashedPortrait, await SingleCoverAsync(sub));
+    }
+
+    [Fact]
+    public async Task Demo_with_its_own_artwork_keeps_it_over_the_full_game()
+    {
+        var sub = NewSub();
+        await LinkSteamAccount(sub);
+        await SeedSteamGameAsync(sub, 5198350, null);
+        _factory.FakeSteam.SetOwnedGames([new SteamOwnedGame(5198350, "Game Demo", 5, null, null)]);
+        const string demoHeader = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5198350/header.jpg";
+        _factory.FakeSteam.StoreArt = appId => appId switch
+        {
+            5198350 => new SteamStoreArt(null, demoHeader, 570),
+            570 => new SteamStoreArt(HashedPortrait, null, null),
+            _ => null,
+        };
+        var client = ClientFor(sub);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/steam/library/preview", null)).StatusCode);
+
+        Assert.Equal(demoHeader, await SingleCoverAsync(sub));
+    }
+
     #region Steam demos (spec 034)
 
     [Fact]

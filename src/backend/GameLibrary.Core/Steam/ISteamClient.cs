@@ -18,4 +18,11 @@ public interface ISteamClient
     // Steam store app types for a batch of AppIDs (spec 034). AppIDs Steam does not know,
     // and every AppID of a batch that failed, are left out: the caller falls back to the name.
     Task<IReadOnlyDictionary<uint, SteamStoreAppType>> GetStoreAppTypesAsync(IReadOnlyList<uint> appIds, CancellationToken ct);
+
+    // Store artwork for a batch of AppIDs (spec 037): exact portrait/header URLs as Steam
+    // reports them, plus the parent (full game) AppID of a demo/playtest when Steam gives one.
+    // AppIDs Steam does not know, and every AppID of a failed batch, are left out.
+    Task<IReadOnlyDictionary<uint, SteamStoreArt>> GetStoreArtAsync(IReadOnlyList<uint> appIds, CancellationToken ct);
 }
+
+public sealed record SteamStoreArt(string? PortraitUrl, string? HeaderUrl, uint? ParentAppId);

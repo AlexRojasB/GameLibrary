@@ -561,10 +561,14 @@ Integrate into existing Add/Edit dialogs:
 Do not create a separate full-page cover-search feature.
 
 Interaction order within each form should remain close to existing Play Shelf
-forms:
+forms (amended 2026-12-03, UI/UX review #17: the cover area moved below the core
+fields so Name, status, Platforms and the other catalog details come first; the
+VideoGame cover search also reads the selected Platforms, which are now chosen
+before it):
 
-1. Name field.
-2. Cover image URL field / cover-search area.
+1. Name field, then the core catalog fields (acquisition status, game status,
+   Platforms, Genres, players, rating), then Family friendly.
+2. Cover image URL field / cover-search area, directly above Notes.
 3. `Search cover` button.
 4. Loading state while search is pending.
 5. Results gallery.

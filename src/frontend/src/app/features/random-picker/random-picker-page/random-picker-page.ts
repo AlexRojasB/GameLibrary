@@ -36,6 +36,8 @@ const MODES: { value: RandomPickerMode; label: string }[] = [
   { value: 'BoardGames', label: 'Board games' },
 ];
 
+const SKIP_FLIGHT_MS = 260;
+
 @Component({
   selector: 'app-random-picker-page',
   imports: [CoverImage, PickerInsights, GameStatusLabelPipe, PickerReel, RouterLink],
@@ -76,7 +78,8 @@ export class RandomPickerPage {
   private readonly library = inject(LibraryService);
   // GL-36: covers the roulette spins past; loaded once, only where motion is allowed.
   private readonly reelPool = signal<LibraryItem[]>([]);
-  protected readonly reel = signal<{ pool: ReelCover[]; result: ReelCover } | null>(null);
+  protected readonly reel = signal<{ pool: ReelCover[]; result: ReelCover; trail: ReelCover[] } | null>(null);
+  protected readonly skipping = signal(false);
   protected readonly filterSummary = computed(() => filterSummary(this.mode(), this.filters()));
   protected readonly hasActiveFilters = computed(() => activeFilterCount(this.mode(), this.filters()) > 0);
   protected readonly historyItems = computed(() => {
@@ -143,6 +146,17 @@ export class RandomPickerPage {
 
   // Explicit rejection: recorded as Skipped in Picker history, then the next game is drawn.
   protected skip(): void {
+    if (!this.ready() || this.loading() || this.selectionPending() || this.skipping()) return;
+    // Animation B: the skipped card drops toward Recent rounds before the next draw.
+    if (reelMotionAllowed() && this.currentResult()) {
+      this.skipping.set(true);
+      const timer = setTimeout(() => {
+        stopOnDestroy();
+        this.sendPick(true);
+      }, SKIP_FLIGHT_MS);
+      const stopOnDestroy = this.destroyRef.onDestroy(() => clearTimeout(timer));
+      return;
+    }
     this.sendPick(true);
   }
 
@@ -274,6 +288,7 @@ export class RandomPickerPage {
         if (generation !== this.pickGeneration) {
           return;
         }
+        this.skipping.set(false);
         this.applyRound(round);
         if (this.revealNextResult && round.result) {
           this.revealNextResult = false;
@@ -286,6 +301,7 @@ export class RandomPickerPage {
           return;
         }
         this.loading.set(false);
+        this.skipping.set(false);
         this.ready.set(false);
         this.currentResult.set(null);
         this.reel.set(null);
@@ -313,7 +329,12 @@ export class RandomPickerPage {
       .map((item): ReelCover => ({ key: item.id, name: item.name, coverImageUrl: item.coverImageUrl, coverUploadId: item.coverUploadId }));
     const target: ReelCover = { key: result.gameId, name: result.name, coverImageUrl: result.coverImageUrl, coverUploadId: result.coverUploadId };
     if (pool.filter((cover) => cover.key !== target.key).length < 2) return;
-    this.reel.set({ pool, result: target });
+    // History is newest first; the reel wants the games already shown this round oldest first.
+    const trail = this.visibleHistory()
+      .filter((item) => item.gameId !== result.gameId)
+      .map((item): ReelCover => ({ key: item.gameId, name: item.name, coverImageUrl: item.coverImageUrl, coverUploadId: item.coverUploadId }))
+      .reverse();
+    this.reel.set({ pool, result: target, trail });
   }
 
   private loadReelPool(): void {

@@ -3,6 +3,9 @@
 Status: **Implemented** (2026-12-02). Amends the Covers rule of Feature 011. No schema,
 migration, frontend, configuration or feature-flag change.
 
+> Refined 2026-12-03 by [Feature 037](../037-steam-store-cover-art/spec.md): exact store
+> artwork URLs come first; the fixed AppID URLs below are the fallback.
+
 ## Problem
 
 Feature 011 built imported-game covers from the owned-games `img_logo_url` hash:

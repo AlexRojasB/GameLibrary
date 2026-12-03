@@ -117,18 +117,18 @@ describe('BoardGameForm', () => {
     ]);
   });
 
-  it('orders shared form fields before board-game play details', () => {
+  it('orders core fields first and the cover area just above Notes (review #17)', () => {
     configure();
 
     const root = fixture.nativeElement as HTMLElement;
     const orderedIds = [
       'board-game-form-name',
-      'board-game-form-cover',
       'board-game-form-acquisition',
-      'board-game-form-family-friendly',
       'board-game-form-minimum',
       'board-game-form-duration',
       'board-game-form-rating',
+      'board-game-form-family-friendly',
+      'board-game-form-cover',
       'board-game-form-notes',
     ];
     const positions = orderedIds.map((id) => {

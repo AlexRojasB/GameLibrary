@@ -20,10 +20,10 @@
 
 
   &__error {
-    color: #b3261e;
+    color: var(--color-danger);
   }
 
   &__notice {
-    color: #1f6e2a;
+    color: var(--color-success);
   }
 }

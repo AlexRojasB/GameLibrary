@@ -81,7 +81,7 @@
   display: grid;
   gap: 1rem;
   background:
-    radial-gradient(circle at top right, rgba(180, 95, 53, 0.16), transparent 18rem),
+    radial-gradient(circle at top right, color-mix(in srgb, var(--color-accent) 16%, transparent), transparent 18rem),
     var(--color-surface-raised);
 }
 
@@ -138,7 +138,7 @@
   align-items: start;
   border-color: color-mix(in srgb, var(--color-accent) 32%, var(--color-line));
   background:
-    radial-gradient(circle at top left, rgba(180, 95, 53, 0.13), transparent 14rem),
+    radial-gradient(circle at top left, color-mix(in srgb, var(--color-accent) 13%, transparent), transparent 14rem),
     var(--color-surface-raised);
   box-shadow: var(--shadow-card);
   // Clears the sticky top bar when the card is scrolled into view after Pick/Skip.
@@ -178,7 +178,7 @@
   display: grid;
   place-items: center;
   background:
-    radial-gradient(circle at top, rgba(180, 95, 53, 0.18), transparent 7rem),
+    radial-gradient(circle at top, color-mix(in srgb, var(--color-accent) 18%, transparent), transparent 7rem),
     var(--color-accent-soft);
   color: var(--color-accent-strong);
   font-weight: 900;
@@ -221,7 +221,7 @@
     height: 1.9rem;
     border-radius: 50%;
     background: var(--color-success);
-    color: #fffaf1;
+    color: var(--color-on-accent);
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -384,4 +384,15 @@
   justify-content: center;
   gap: 0.5rem;
   margin-top: 0.75rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .random-picker-card--current.is-skipping {
+    animation: picker-skip-flight 0.26s cubic-bezier(0.5, 0, 0.75, 0) forwards;
+    pointer-events: none;
+  }
+}
+
+@keyframes picker-skip-flight {
+  to { opacity: 0; transform: translateY(3rem) scale(0.55) rotate(-4deg); }
 }
