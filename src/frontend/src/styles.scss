@@ -174,17 +174,24 @@ a {
     margin: 0;
   }
 
+  // GL-37: everyday screens get a compact title; content starts higher.
   h1 {
-    max-width: 12ch;
-    font-size: clamp(2.2rem, 6vw, 4.7rem);
-    line-height: 0.95;
-    letter-spacing: -0.06em;
+    max-width: 20ch;
+    font-size: clamp(1.75rem, 4vw, 2.75rem);
+    line-height: 1.02;
+    letter-spacing: -0.04em;
   }
 
   p:not(.eyebrow) {
     max-width: 38rem;
     color: var(--color-muted);
-    font-size: 1.05rem;
+    font-size: 1rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .page-hero p:not(.eyebrow) {
+    display: none;
   }
 }
 
