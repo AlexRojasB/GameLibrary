@@ -58,6 +58,8 @@ describe('Managed cover page integration', () => {
   afterEach(() => {
     try {
       fixture?.destroy();
+      // The Picker page also loads Recent rounds and Stats (GL-29); not under test here.
+      http.match((request) => request.url.includes('/random-picker/history') || request.url.endsWith('/random-picker/stats'));
       http.verify();
     } finally {
       vi.unstubAllGlobals();

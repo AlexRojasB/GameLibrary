@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { Observable, takeUntil } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
@@ -21,6 +21,7 @@ import {
   PickerRound,
   RandomPickerState,
 } from '../random-picker';
+import { PickerInsights } from '../picker-insights/picker-insights';
 import { PickerRoundService } from '../picker-round.service';
 
 const GAME_STATUSES: GameStatus[] = ['Backlog', 'Playing', 'Completed', 'Abandoned', 'WantToPlay'];
@@ -33,7 +34,7 @@ const MODES: { value: RandomPickerMode; label: string }[] = [
 
 @Component({
   selector: 'app-random-picker-page',
-  imports: [CoverImage, RouterLink],
+  imports: [CoverImage, PickerInsights],
   templateUrl: './random-picker-page.html',
   styleUrl: './random-picker-page.scss',
 })
@@ -63,6 +64,8 @@ export class RandomPickerPage {
   // Select Game closes the round (spec 032), so its confirmation outlives the card.
   protected readonly selectedName = signal<string | null>(null);
   protected readonly selectionError = signal('');
+  // Bumped after Pick, Skip, Select and Start over so Recent rounds and Stats stay current.
+  protected readonly insightsVersion = signal(0);
   protected readonly filterSummary = computed(() => filterSummary(this.mode(), this.filters()));
   protected readonly historyItems = computed(() => {
     const current = this.currentResult();
@@ -101,6 +104,7 @@ export class RandomPickerPage {
       .subscribe({
         next: (round) => {
           this.selectionPending.set(false);
+          this.insightsVersion.update((version) => version + 1);
           if (generation !== this.pickGeneration) return;
           this.applyRound(round);
           this.selectedName.set(item.name);
@@ -190,7 +194,7 @@ export class RandomPickerPage {
   protected reloadRound(): void {
     this.clearLocalRound();
     this.loading.set(true);
-    this.observeRound(this.rounds.load(this.mode()), ++this.pickGeneration);
+    this.observeRound(this.rounds.load(this.mode()), ++this.pickGeneration, false);
   }
 
   private clearLocalRound(): void {
@@ -199,33 +203,6 @@ export class RandomPickerPage {
     this.shownLibraryEntryIds.set([]);
     this.visibleHistory.set([]);
     this.clearDisplayedResult();
-  }
-
-  protected metadata(item: RandomPickerItem): string[] {
-    const details: string[] = [];
-    const players = this.playerRange(item);
-    if (players) {
-      details.push(players);
-    }
-    if (item.rating !== null) {
-      details.push(`Rating: ${item.rating}`);
-    }
-    if (item.gameType === 'VideoGame') {
-      if (item.gameStatus !== null) {
-        details.push(item.gameStatus);
-      }
-      if (item.progressPercentage !== null) {
-        details.push(`${item.progressPercentage}% progress`);
-      }
-      return details;
-    }
-    if (item.approximateDuration !== null) {
-      details.push(`${item.approximateDuration} min`);
-    }
-    if (item.interactionType !== null) {
-      details.push(item.interactionType);
-    }
-    return details;
   }
 
   protected edit(item: RandomPickerItem): void {
@@ -275,9 +252,11 @@ export class RandomPickerPage {
     this.selectionError.set('');
   }
 
-  private observeRound(request: Observable<PickerRound>, generation: number): void {
+  // recordsHistory: the request can add a suggestion or close a round, so Recent rounds and Stats reload.
+  private observeRound(request: Observable<PickerRound>, generation: number, recordsHistory = true): void {
     request.pipe(takeUntilDestroyed(this.destroyRef), takeUntil(this.auth.subjectChanges)).subscribe({
       next: (round) => {
+        if (recordsHistory) this.insightsVersion.update((version) => version + 1);
         if (generation !== this.pickGeneration) {
           return;
         }
@@ -302,7 +281,7 @@ export class RandomPickerPage {
   }
 
   private saveFilters(): void {
-    this.observeRound(this.rounds.saveFilters(this.mode(), filtersForMode(this.mode(), this.filters())), this.pickGeneration);
+    this.observeRound(this.rounds.saveFilters(this.mode(), filtersForMode(this.mode(), this.filters())), this.pickGeneration, false);
   }
 
   private patchFilters(patch: Partial<RandomPickerFilters>): void {

@@ -123,15 +123,15 @@ test('picks a game and keeps independent current-round history per mode', async 
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(page.locator('.random-picker-card--history')).toHaveCount(1);
   await expect(page.getByRole('article', { name: 'Current pick' }).getByRole('heading', { name: /zelda|cascadia/i })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Previous picks' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'In progress', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Filter this pick' }).click();
   await page.getByLabel('Mode').selectOption('BoardGames');
   await expect(page.getByRole('button', { name: 'Pick a game', exact: true })).toBeEnabled();
   await expect(page.locator('.random-picker-card--history')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Previous picks' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'In progress', exact: true })).toHaveCount(0);
   await page.getByLabel('Mode').selectOption('All');
-  await expect(page.getByRole('heading', { name: 'Previous picks' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'In progress', exact: true })).toBeVisible();
   await expect(page.locator('.random-picker-card--history')).toHaveCount(1);
   await expect(page.getByRole('article', { name: 'Current pick' })).toBeVisible();
 });

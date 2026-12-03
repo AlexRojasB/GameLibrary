@@ -55,7 +55,15 @@ describe('RandomPickerPage current-round recovery', () => {
     http = TestBed.inject(HttpTestingController);
     createPage();
   });
-  afterEach(() => http.verify());
+  afterEach(() => {
+    insightRequests();
+    http.verify();
+  });
+
+  // Recent rounds and Stats (GL-29) load on their own; these tests are about the round itself.
+  function insightRequests() {
+    return http.match(r => r.url.includes('/random-picker/history') || r.url.endsWith('/random-picker/stats'));
+  }
 
   function createPage() {
     fixture = TestBed.createComponent(RandomPickerPage);
@@ -152,11 +160,28 @@ describe('RandomPickerPage current-round recovery', () => {
     http.expectNone(r => r.url.endsWith('/play-log') || r.url.endsWith('/random-picker/pick'));
   });
 
-  it('links to the Picker history page', () => {
-    load();
-    const link = (fixture.nativeElement as HTMLElement).querySelector('a.random-picker__history-link');
-    expect(link?.getAttribute('href')).toBe('/random-picker/history');
-    expect(routes.find(r => r.path === 'random-picker/history')?.canActivate).toEqual([authGuard]);
+  it('shows history and stats inline instead of linking to separate History and Stats screens', () => {
+    load(proposal('All', [video, board], 2));
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('a[href="/random-picker/history"], a[href="/random-picker/stats"]')).toBeNull();
+    expect(routes.find(r => r.path === 'random-picker/history' || r.path === 'random-picker/stats')).toBeUndefined();
+    expect(host.querySelector('app-picker-insights')).not.toBeNull();
+    expect(insightRequests().map(r => r.request.url)).toEqual([
+      expect.stringContaining('/random-picker/history?limit=13'), expect.stringContaining('/random-picker/stats')]);
+    const inProgress = host.querySelector('[aria-label="In progress"]');
+    expect(inProgress?.textContent).toContain('Pandemic');
+    expect(inProgress?.textContent).not.toContain('Hades');
+  });
+
+  it('puts Skip directly under the suggested name and reloads Recent rounds and Stats after it', () => {
+    propose();
+    insightRequests();
+    const body = (fixture.nativeElement as HTMLElement).querySelector('.random-picker-card--current .random-picker-card__body')!;
+    const titleRow = body.querySelector('.random-picker-card__title-row')!;
+    expect(titleRow.nextElementSibling?.querySelector('button')?.textContent?.trim()).toBe('Skip');
+    click('Skip');
+    settle(skip(), proposal('All', [board, video], 2));
+    expect(insightRequests()).toHaveLength(2);
   });
 
   it('switches between independent rounds without carrying filters or history across modes', () => {
@@ -407,15 +432,11 @@ describe('RandomPickerPage current-round recovery', () => {
     expect(page()['visibleHistory']()).toEqual([]);
   });
 
-  it.each([false, true])('renders Family friendly chips only when true (%s)', value => {
-    const first = { ...video, isFamilyFriendly: value };
-    const second = { ...board, isFamilyFriendly: !value };
-    load(proposal('All', [first, second], 2));
+  it.each([false, true])('renders the Family friendly chip on the current pick only when true (%s)', value => {
+    load(proposal('All', [{ ...video, isFamilyFriendly: value }, board], 2));
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('.random-picker-card--current .family-friendly-chip')?.textContent ?? null)
       .toBe(value ? 'Family friendly' : null);
-    expect(host.querySelector('.random-picker-card--history .family-friendly-chip')?.textContent ?? null)
-      .toBe(value ? null : 'Family friendly');
   });
 
   it.each([video, board])('has no logging action or dialog for $gameType; Skip and Select Game do not log', item => {

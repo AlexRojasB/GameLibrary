@@ -120,22 +120,13 @@
   </section>
 
   <section class="random-picker__stage surface-card" aria-label="Picker result">
-    <div class="random-picker__actions">
-      @if (currentResult()) {
-        <button type="button" class="random-picker__pick button button--primary" (click)="skip()"
-          [disabled]="loading() || selectionPending()">
-          {{ loading() ? 'Picking...' : 'Skip' }}
-        </button>
-        <button type="button" class="button button--secondary" (click)="resetShownHistory()"
-          [disabled]="loading() || selectionPending()">Start over</button>
-      } @else {
+    @if (!currentResult()) {
+      <div class="random-picker__actions">
         <button type="button" class="random-picker__pick button button--primary" (click)="pick()" [disabled]="loading() || !ready()">
           {{ loading() ? 'Picking...' : 'Pick a game' }}
         </button>
-      }
-      <a class="button button--ghost random-picker__history-link" routerLink="/random-picker/history">History</a>
-      <a class="button button--ghost random-picker__history-link" routerLink="/random-picker/stats">Stats</a>
-    </div>
+      </div>
+    }
 
     @if (selectedName(); as selected) {
       <p class="random-picker-card__notice" role="status">{{ selected }} selected for Currently Playing. Find it on Home.</p>
@@ -172,6 +163,15 @@
         <div class="random-picker-card__title-row">
           <h2>{{ result.name }}</h2>
           <span class="game-type-chip">{{ result.gameType === 'VideoGame' ? 'Video game' : 'Board game' }}</span>
+        </div>
+        <!-- Skip sits right under the name so it never moves between suggestions (GL-29). -->
+        <div class="random-picker-card__round-actions">
+          <button type="button" class="random-picker__skip button button--primary" (click)="skip()"
+            [disabled]="loading() || selectionPending()">
+            {{ loading() ? 'Picking...' : 'Skip' }}
+          </button>
+          <button type="button" class="button button--ghost" (click)="resetShownHistory()"
+            [disabled]="loading() || selectionPending()">Start over</button>
         </div>
         @if (result.isFamilyFriendly) {
           <span class="game-type-chip family-friendly-chip">Family friendly</span>
@@ -228,31 +228,6 @@
     }
   </section>
 
-  @if (historyItems().length > 0) {
-    <section class="random-picker__history surface-card" aria-label="Shown history">
-      <h2>Previous picks</h2>
-      <div class="random-picker__history-grid">
-        @for (item of historyItems(); track item.libraryEntryId) {
-          <article class="random-picker-card random-picker-card--history">
-            <app-cover-image class="random-picker-card__cover" imageClass="random-picker-card__cover"
-              [coverImageUrl]="item.coverImageUrl" [coverUploadId]="item.coverUploadId" [alt]="item.name + ' cover'" />
-            <div class="random-picker-card__body">
-              <div class="random-picker-card__title-row">
-                <h3>{{ item.name }}</h3>
-                <span class="game-type-chip">{{ item.gameType === 'VideoGame' ? 'Video game' : 'Board game' }}</span>
-              </div>
-              @if (item.isFamilyFriendly) {
-                <span class="game-type-chip family-friendly-chip">Family friendly</span>
-              }
-              @for (detail of metadata(item); track detail) {
-                <p>{{ detail }}</p>
-              }
-              <button type="button" class="button button--secondary" (click)="edit(item)">Edit</button>
-            </div>
-          </article>
-        }
-      </div>
-    </section>
-  }
+  <app-picker-insights [refresh]="insightsVersion()" [inProgress]="historyItems()" (editGame)="edit($event)" />
 
 </section>

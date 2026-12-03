@@ -1,0 +1,118 @@
+@if (error()) {
+  <div class="surface-card picker-insights__state">
+    <p role="alert">{{ error() }}</p>
+    <button type="button" class="button button--secondary" (click)="load()">Try again</button>
+  </div>
+}
+
+@if (inProgress().length > 0) {
+  <section class="surface-card picker-insights__rounds" aria-label="In progress">
+    <h2>In progress</h2>
+    <ol class="picker-insights__strip">
+      @for (item of inProgress(); track item.libraryEntryId) {
+        <li class="picker-insights__game random-picker-card--history">
+          <button type="button" class="picker-insights__edit" (click)="editGame.emit(item)" [attr.aria-label]="'Edit ' + item.name">
+            <app-cover-image class="picker-insights__cover" imageClass="picker-insights__cover"
+              [coverImageUrl]="item.coverImageUrl" [coverUploadId]="item.coverUploadId" [alt]="item.name + ' cover'" />
+            <span class="picker-insights__name">{{ item.name }}</span>
+          </button>
+        </li>
+      }
+    </ol>
+  </section>
+}
+
+@if (loaded()) {
+  <section class="surface-card picker-insights__rounds" aria-label="Recent rounds">
+    <h2>Recent rounds</h2>
+    @if (recent().length === 0) {
+      <p class="picker-insights__empty">Finished rounds will appear here once you select a game or start over.</p>
+    }
+    @for (round of recent(); track round.id) {
+      <article class="picker-insights__round"
+        [attr.aria-label]="(round.selected ? 'Selected ' + round.selected.name : 'Started over') + ' round'">
+        <p class="picker-insights__round-meta">
+          <span class="picker-insights__outcome">{{ round.selected ? 'Selected' : 'Started over' }}</span>
+          · {{ modeLabel(round.mode) }}
+          @if (round.endedAt) { · {{ round.endedAt | date: 'MMM d, h:mm a' }} }
+        </p>
+        <ol class="picker-insights__strip">
+          @if (round.selected; as selected) {
+            <li class="picker-insights__game picker-insights__game--selected">
+              <app-cover-image class="picker-insights__cover" imageClass="picker-insights__cover"
+                [coverImageUrl]="selected.coverImageUrl" [coverUploadId]="selected.coverUploadId" [alt]="selected.name + ' cover'" />
+              <span class="picker-insights__name">{{ selected.name }}</span>
+            </li>
+          }
+          @for (game of round.others; track game.attempt) {
+            <li class="picker-insights__game" [class.picker-insights__game--skipped]="game.disposition === 'Skipped'">
+              <app-cover-image class="picker-insights__cover" imageClass="picker-insights__cover"
+                [coverImageUrl]="game.coverImageUrl" [coverUploadId]="game.coverUploadId" [alt]="game.name + ' cover'" />
+              <span class="picker-insights__name">{{ game.name }}</span>
+            </li>
+          }
+        </ol>
+      </article>
+    }
+  </section>
+
+  @if (stats(); as s) {
+    @if (s.rounds > 0) {
+      <section class="picker-insights__stats" aria-label="Picker stats">
+        <h2>Stats</h2>
+        <div class="picker-stats__tiles">
+          <article class="surface-card picker-stats__tile">
+            <h3>Rounds</h3>
+            <p class="picker-stats__value">{{ s.rounds }}</p>
+            <p class="picker-stats__detail">{{ s.decidedRounds }} decided · {{ s.startedOverRounds }} started over · {{ s.openRounds }} in progress</p>
+          </article>
+          <article class="surface-card picker-stats__tile">
+            <h3>Suggestions</h3>
+            <p class="picker-stats__value">{{ s.suggestions }}</p>
+            <p class="picker-stats__detail">{{ s.skips }} skipped · {{ s.selections }} selected</p>
+          </article>
+          <article class="surface-card picker-stats__tile">
+            <h3>Skip rate</h3>
+            <p class="picker-stats__value">{{ percent(s.skipRate) }}</p>
+            <p class="picker-stats__detail">Of the games you skipped or selected</p>
+          </article>
+          <article class="surface-card picker-stats__tile">
+            <h3>Attempts per decision</h3>
+            <p class="picker-stats__value">{{ average(s.averageAttemptsPerDecision) }}</p>
+            <p class="picker-stats__detail">Games shown until you selected one</p>
+          </article>
+          <article class="surface-card picker-stats__tile">
+            <h3>First-pick acceptance</h3>
+            <p class="picker-stats__value">{{ percent(s.firstPickRate) }}</p>
+            <p class="picker-stats__detail">Decided rounds where you took the first game</p>
+          </article>
+        </div>
+
+        <div class="picker-stats__lists">
+          @for (list of lists; track list.key) {
+            <section class="surface-card picker-stats__list" [attr.aria-label]="list.title">
+              <h3>{{ list.title }}</h3>
+              @if (s[list.key].length === 0) {
+                <p class="picker-insights__empty">{{ list.empty }}</p>
+              } @else {
+                <ol>
+                  @for (game of s[list.key]; track game.libraryEntryId) {
+                    <li class="picker-stats__game">
+                      <app-cover-image class="picker-stats__cover" imageClass="picker-stats__cover"
+                        [coverImageUrl]="game.coverImageUrl" [coverUploadId]="game.coverUploadId" [alt]="game.name + ' cover'" />
+                      <span class="picker-stats__name">
+                        {{ game.name }}
+                        @if (game.removed) { <small>Removed from library</small> }
+                      </span>
+                      <span class="picker-stats__counts">{{ countsLabel(list.key, game) }}</span>
+                    </li>
+                  }
+                </ol>
+              }
+            </section>
+          }
+        </div>
+      </section>
+    }
+  }
+}
