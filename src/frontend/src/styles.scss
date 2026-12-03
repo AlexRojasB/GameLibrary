@@ -116,6 +116,22 @@ button.button--tertiary {
   color: var(--color-accent-strong);
 }
 
+// Medium weight: a tinted fill, between primary and outline.
+.button--tonal,
+button.button--tonal {
+  border-color: transparent;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+}
+
+// Lowest weight that still reads as a button: border only, no fill.
+.button--outline,
+button.button--outline {
+  border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-line));
+  background: transparent;
+  color: var(--color-accent-strong);
+}
+
 .button--danger,
 button.button--danger {
   border-color: color-mix(in srgb, var(--color-danger) 30%, var(--color-line));

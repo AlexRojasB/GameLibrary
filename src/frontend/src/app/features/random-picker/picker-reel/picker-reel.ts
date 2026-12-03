@@ -15,6 +15,10 @@ const LAND_MS = 1300;
 /**
  * GL-36: decorative cover roulette shown after Pick/Skip. The server already chose `result`;
  * the strip only spins past other covers and stops on it. Hidden from assistive technology.
+ *
+ * Semi-roulette (owner request, 3 Dec 2026): the games already shown this round (`trail`,
+ * oldest first) sit to the left, with the latest one starting inside the frame. New candidates
+ * come in from the right, and the strip glides until the new game is in the frame.
  */
 @Component({
   selector: 'app-picker-reel',
@@ -25,6 +29,7 @@ const LAND_MS = 1300;
         [class.is-landing]="landing()" (transitionend)="finish()">
         @for (cover of strip(); track cover.key + '-' + $index) {
           <app-cover-image class="picker-reel__cover" imageClass="picker-reel__cover"
+            [class.is-shown]="$index < trailCount()" [class.is-result]="$index === strip().length - 1"
             [coverImageUrl]="cover.coverImageUrl" [coverUploadId]="cover.coverUploadId" [name]="cover.name" alt="" />
         }
       </div>
@@ -36,6 +41,8 @@ const LAND_MS = 1300;
 export class PickerReel implements OnDestroy {
   readonly pool = input.required<ReelCover[]>();
   readonly result = input.required<ReelCover>();
+  /** Games already shown this round, oldest first; the last one starts in the frame. */
+  readonly trail = input<ReelCover[]>([]);
   readonly landed = output<void>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -46,23 +53,29 @@ export class PickerReel implements OnDestroy {
   protected readonly strip = signal<ReelCover[]>([]);
   protected readonly offset = signal(0);
   protected readonly landing = signal(false);
+  protected readonly trailCount = signal(0);
 
   constructor() {
     afterNextRender(() => this.start(), { injector: this.injector });
   }
 
   private start(): void {
-    const others = shuffle(this.pool().filter((cover) => cover.key !== this.result().key));
+    const trail = this.trail().filter((cover) => cover.key !== this.result().key).slice(-4);
+    const shownKeys = new Set(trail.map((cover) => cover.key));
+    const others = shuffle(this.pool().filter((cover) => cover.key !== this.result().key && !shownKeys.has(cover.key)));
     const filler: ReelCover[] = [];
-    for (let i = 0; others.length > 0 && filler.length < 10; i++) filler.push(others[i % others.length]);
-    const strip = [...filler, this.result()];
+    for (let i = 0; others.length > 0 && filler.length < 8; i++) filler.push(others[i % others.length]);
+    const strip = [...trail, ...filler, this.result()];
     this.strip.set(strip);
+    this.trailCount.set(trail.length);
     const width = this.host.nativeElement.getBoundingClientRect().width;
-    // Start with the first cover centred, then glide to the result.
-    this.offset.set(width / 2 - COVER_PX / 2);
+    const centre = width / 2 - COVER_PX / 2;
+    // Start with the latest shown game in the frame (or the first candidate), then glide to the result.
+    const startIndex = Math.max(trail.length - 1, 0);
+    this.offset.set(centre - startIndex * STEP_PX);
     requestAnimationFrame(() => requestAnimationFrame(() => {
       this.landing.set(true);
-      this.offset.set(width / 2 - COVER_PX / 2 - (strip.length - 1) * STEP_PX);
+      this.offset.set(centre - (strip.length - 1) * STEP_PX);
     }));
     // transitionend can be skipped (background tab); never leave the reel up.
     this.timer = setTimeout(() => this.finish(), LAND_MS + 400);
