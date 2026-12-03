@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { BackButton } from '../../../shared/back-button/back-button';
 
@@ -10,10 +10,11 @@ import { CoverImage } from '../../games/cover-image/cover-image';
 import { PlayLogEntry } from '../play-log';
 import { LogPlayDialog, UpdatePlayLogEntryDialogRequest } from '../log-play-dialog/log-play-dialog';
 import { PlayLogService } from '../play-log.service';
+import { SkeletonList } from '../../../shared/skeleton-list/skeleton-list';
 
 @Component({
   selector: 'app-play-log-page',
-  imports: [DatePipe, RouterLink, LogPlayDialog, CoverImage, BackButton],
+  imports: [DatePipe, RouterLink, LogPlayDialog, CoverImage, BackButton, SkeletonList],
   templateUrl: './play-log-page.html',
   styleUrl: './play-log-page.scss',
 })
@@ -26,6 +27,8 @@ export class PlayLogPage {
   protected readonly loading = signal(true);
   protected readonly entries = signal<PlayLogEntry[]>([]);
   protected readonly error = signal('');
+  /** GL-39: entries grouped by local calendar day, newest day first. */
+  protected readonly days = computed(() => groupPlayLogByDay(this.entries()));
 
   constructor() {
     this.load();
@@ -123,4 +126,29 @@ function serverDetail(error: HttpErrorResponse): string | null {
     return error.error.detail;
   }
   return null;
+}
+
+export interface PlayLogDay {
+  key: string;
+  label: string;
+  entries: PlayLogEntry[];
+}
+
+/** Groups already-sorted entries by local day; labels Today and Yesterday by name. */
+export function groupPlayLogByDay(entries: readonly PlayLogEntry[], now = new Date()): PlayLogDay[] {
+  const dayKey = (date: Date) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const today = dayKey(now);
+  const yesterday = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const label = (date: Date, key: string) => key === today ? 'Today' : key === yesterday ? 'Yesterday'
+    : date.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+  const days: PlayLogDay[] = [];
+  for (const entry of entries) {
+    const played = new Date(entry.playedAt);
+    const key = dayKey(played);
+    const last = days.at(-1);
+    if (last?.key === key) last.entries.push(entry);
+    else days.push({ key, label: label(played, key), entries: [entry] });
+  }
+  return days;
 }

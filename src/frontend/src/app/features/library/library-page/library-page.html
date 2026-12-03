@@ -140,7 +140,7 @@
   </section>
 
   @if (loading()) {
-    <p class="library__status">Loading...</p>
+    <app-skeleton-list label="Loading..." [count]="6" />
   } @else if (error()) {
     <p class="library__error" role="alert">{{ error() }}</p>
     <button type="button" class="button button--secondary" (click)="load()">Try again</button>

@@ -17,7 +17,7 @@
   </div>
 
   @if (loading()) {
-    <p class="board-games__status" role="status">Loading…</p>
+    <app-skeleton-list />
   } @else if (loadError()) {
     <p class="board-games__error" role="alert">Unable to load your board games.</p>
     <button type="button" class="button button--secondary" (click)="load()">Try again</button>
@@ -61,7 +61,9 @@
           </div>
           <div class="board-games__item-actions">
             <button type="button" class="button button--secondary" [attr.data-edit-game-id]="game.id" (click)="openEdit(game)">Edit</button>
+            <app-item-menu [label]="'More actions for ' + game.name">
             <button type="button" class="button button--danger" (click)="onDelete(game)">Delete</button>
+          </app-item-menu>
           </div>
         </li>
       }

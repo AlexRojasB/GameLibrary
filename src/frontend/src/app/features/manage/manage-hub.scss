@@ -70,3 +70,10 @@
     gap: 0.75rem;
   }
 }
+
+// GL-37: live count under each catalog title.
+.manage-card__count {
+  color: var(--color-accent-strong);
+  font-size: 0.9rem;
+  font-weight: 800;
+}

@@ -14,7 +14,9 @@ describe('Home', () => {
   let httpMock: HttpTestingController;
   let authMock: ReturnType<typeof createMockSupabase>;
 
-  function configure(session = createTestSession()): AuthService {
+  const isShelfCount = (url: string) => url.includes('/library?') || url.endsWith('/platforms') || url.endsWith('/play-log');
+
+  function configure(session = createTestSession(), keepShelfCounts = false): AuthService {
     authMock = createMockSupabase(session);
     TestBed.configureTestingModule({
       imports: [Home],
@@ -28,11 +30,33 @@ describe('Home', () => {
     fixture = TestBed.createComponent(Home);
     httpMock = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
+    // GL-37 shortcut counts load alongside Home; only their own test inspects them.
+    if (!keepShelfCounts) httpMock.match((request) => request.method === 'GET' && isShelfCount(request.urlWithParams));
     return TestBed.inject(AuthService);
   }
 
   afterEach(() => {
+    httpMock.match((request) => request.method === 'GET' && isShelfCount(request.urlWithParams));
     httpMock.verify();
+  });
+
+  it('shows live counts on the Library, Manage and Play Log shortcut cards (GL-37)', () => {
+    configure(createTestSession(), true);
+    httpMock.expectOne((r) => r.url.endsWith('/auth/me')).flush({ userId: 'user-1' });
+    httpMock.expectOne((r) => r.url.endsWith('/currently-playing')).flush({ videoGame: null, boardGame: null });
+    httpMock.expectOne((r) => r.url.endsWith('/library') && r.params.get('sort') === 'NameAsc').flush([
+      { gameType: 'VideoGame' }, { gameType: 'VideoGame' }, { gameType: 'BoardGame' },
+    ]);
+    httpMock.expectOne((r) => r.method === 'GET' && r.url.endsWith('/platforms')).flush([{}, {}]);
+    httpMock.expectOne((r) => r.method === 'GET' && r.url.endsWith('/play-log')).flush([{}]);
+    fixture.detectChanges();
+    const counts = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.home-card__count')]
+      .map((element) => {
+        const visible = element.cloneNode(true) as HTMLElement;
+        visible.querySelectorAll('.visually-hidden').forEach((copy) => copy.remove());
+        return visible.textContent?.replace(/\s+/g, ' ').trim();
+      });
+    expect(counts).toEqual(['3 games', '2 video · 1 board', '1 play logged']);
   });
 
   it('calls /auth/me without repeating the account shown in the app header or exposing the raw user id', async () => {
