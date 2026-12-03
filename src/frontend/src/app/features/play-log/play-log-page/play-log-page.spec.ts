@@ -11,7 +11,7 @@ import { createMockSupabase, createTestSession } from '../../../core/auth/testin
 import { routes } from '../../../app.routes';
 import { PlayLogEntry } from '../play-log';
 
-import { PlayLogPage } from './play-log-page';
+import { groupPlayLogByDay, PlayLogPage } from './play-log-page';
 
 const olderEntry: PlayLogEntry = {
   id: 'log-1',
@@ -264,5 +264,26 @@ describe('PlayLogPage', () => {
     fixture.detectChanges();
 
     expect(cardByGame(fixture, 'Cascadia').textContent).not.toContain('Duration:');
+  });
+});
+
+describe('groupPlayLogByDay', () => {
+  const entry = (id: string, playedAt: string) => ({ id, playedAt } as PlayLogEntry);
+
+  it('groups sorted entries by local day with Today and Yesterday labels', () => {
+    const now = new Date(2026, 11, 3, 20, 0);
+    const days = groupPlayLogByDay([
+      entry('a', new Date(2026, 11, 3, 19, 0).toISOString()),
+      entry('b', new Date(2026, 11, 3, 9, 0).toISOString()),
+      entry('c', new Date(2026, 11, 2, 22, 0).toISOString()),
+      entry('d', new Date(2026, 10, 28, 18, 0).toISOString()),
+      entry('e', new Date(2025, 5, 1, 18, 0).toISOString()),
+    ], now);
+    expect(days.map((day) => [day.label, day.entries.map((item) => item.id)])).toEqual([
+      ['Today', ['a', 'b']],
+      ['Yesterday', ['c']],
+      ['Saturday, Nov 28, 2026', ['d']],
+      ['Sunday, Jun 1, 2025', ['e']],
+    ]);
   });
 });

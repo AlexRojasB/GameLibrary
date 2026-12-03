@@ -3,6 +3,7 @@ import { afterNextRender, Component, DestroyRef, effect, ElementRef, inject, Inj
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { BackButton } from '../../../../shared/back-button/back-button';
+import { ItemMenu } from '../../../../shared/item-menu/item-menu';
 import { map } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -14,10 +15,11 @@ import { CoverSave, metadataChanged } from '../../covers/cover-save';
 import { CoverUploadsService } from '../../covers/cover-uploads.service';
 import { CoverImage } from '../../cover-image/cover-image';
 import { readEditRequest } from '../../edit-request';
+import { SkeletonList } from '../../../../shared/skeleton-list/skeleton-list';
 
 @Component({
   selector: 'app-board-games-list',
-  imports: [RouterLink, BoardGameForm, CoverImage, BackButton],
+  imports: [RouterLink, BoardGameForm, CoverImage, BackButton, ItemMenu, SkeletonList],
   providers: [CoverSave],
   templateUrl: './board-games-list.html',
   styleUrl: './board-games-list.scss',

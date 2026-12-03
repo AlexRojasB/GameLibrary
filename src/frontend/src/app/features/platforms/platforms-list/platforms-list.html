@@ -5,7 +5,7 @@
   </header>
 
   @if (loading()) {
-    <p class="platforms__status">Loading…</p>
+    <app-skeleton-list [count]="3" [covers]="false" />
   } @else if (loadError()) {
     <p class="platforms__error" role="alert">Unable to load your platforms.</p>
     <button type="button" class="button button--secondary" (click)="load()">Try again</button>
@@ -18,7 +18,9 @@
         <li class="platforms__item">
           <span>{{ platform.name }}</span>
           <button type="button" class="button button--secondary" (click)="openEdit(platform)">Edit</button>
-          <button type="button" class="button button--danger" (click)="onDelete(platform)">Delete</button>
+          <app-item-menu [label]="'More actions for ' + platform.name">
+            <button type="button" class="button button--danger" (click)="onDelete(platform)">Delete</button>
+          </app-item-menu>
         </li>
       }
     </ul>

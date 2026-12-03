@@ -22,6 +22,7 @@ import { PlayLogService } from '../../play-log/play-log.service';
 import { LibraryFilterState, LibraryGameType, LibraryItem, LibrarySort } from '../library';
 import { LibraryService } from '../library.service';
 import { libraryGameSteamPlaytime } from '../../games/steam-playtime';
+import { SkeletonList } from '../../../shared/skeleton-list/skeleton-list';
 
 const ACQUISITION_STATUSES: AcquisitionStatus[] = ['Owned', 'Wishlist', 'Interested'];
 const INTERACTION_TYPES: InteractionType[] = ['Cooperative', 'Competitive'];
@@ -35,7 +36,7 @@ const SORTS: { value: LibrarySort; label: string }[] = [
 
 @Component({
   selector: 'app-library-page',
-  imports: [RouterLink, LogPlayDialog, CoverImage, GameStatusLabelPipe],
+  imports: [RouterLink, LogPlayDialog, CoverImage, GameStatusLabelPipe, SkeletonList],
   templateUrl: './library-page.html',
   styleUrl: './library-page.scss',
 })

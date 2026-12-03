@@ -7,7 +7,7 @@
   </header>
 
   @if (loading()) {
-    <p class="play-log__status">Loading...</p>
+    <app-skeleton-list label="Loading..." />
   } @else if (error()) {
     <p class="play-log__error" role="alert">{{ error() }}</p>
     <button type="button" class="button button--secondary" (click)="load()">Try again</button>
@@ -18,17 +18,23 @@
       <a class="button button--secondary" routerLink="/library">Browse Library</a>
     </div>
   } @else {
-    <ul class="play-log__entries" aria-label="Logged plays">
-      @for (entry of entries(); track entry.id) {
+    @for (day of days(); track day.key) {
+    <section class="play-log__day" [attr.aria-labelledby]="'play-log-day-' + day.key">
+    <h2 class="play-log__day-heading" [id]="'play-log-day-' + day.key">
+      {{ day.label }}
+      <span class="play-log__day-count">{{ day.entries.length }} {{ day.entries.length === 1 ? 'play' : 'plays' }}</span>
+    </h2>
+    <ul class="play-log__entries" [attr.aria-label]="'Plays on ' + day.label">
+      @for (entry of day.entries; track entry.id) {
         <li class="play-log-card">
           <app-cover-image class="play-log-card__cover" imageClass="play-log-card__cover"
             [coverImageUrl]="entry.coverImageUrl" [coverUploadId]="entry.coverUploadId" [alt]="entry.gameName + ' cover'" [name]="entry.gameName" />
           <div class="play-log-card__body">
             <div class="play-log-card__title-row">
-              <h2>{{ entry.gameName }}</h2>
+              <h3>{{ entry.gameName }}</h3>
               <span class="game-type-chip">{{ entry.gameType === 'VideoGame' ? 'Video game' : 'Board game' }}</span>
             </div>
-            <p class="play-log-card__time">Played {{ entry.playedAt | date: 'MMM d, y · h:mm a' }}</p>
+            <p class="play-log-card__time">Played <time [attr.datetime]="entry.playedAt">{{ entry.playedAt | date: 'h:mm a' }}</time></p>
             @if (durationLabel(entry)) {
               <p class="play-log-card__duration">Duration: {{ durationLabel(entry) }}</p>
             }
@@ -39,6 +45,8 @@
         </li>
       }
     </ul>
+    </section>
+    }
   }
 
   <app-log-play-dialog #logPlayDialog (updateSubmitted)="onUpdateSubmitted($event)" />
