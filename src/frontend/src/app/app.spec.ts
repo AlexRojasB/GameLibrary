@@ -70,7 +70,7 @@ describe('App', () => {
     expect(element.querySelector('.app-auth__brand')).toBeNull();
   });
 
-  it('adds Play Log to desktop nav without adding it to mobile nav', () => {
+  it('shows Play Log in desktop nav and as the fifth mobile tab', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
 
@@ -79,7 +79,7 @@ describe('App', () => {
     const mobileLinks = [...element.querySelectorAll('.app-shell__mobile-nav a')].map((link) => link.textContent?.trim());
 
     expect(desktopLinks).toEqual(['Home', 'Library', 'Pick', 'Play Log', 'Manage']);
-    expect(mobileLinks).toEqual(['Home', 'Library', 'Pick', 'Manage']);
+    expect(mobileLinks).toEqual(['Home', 'Library', 'Pick', 'Play Log', 'Manage']);
   });
 
   it('shows a 44px account button with the email initial that opens Account (GL-35)', () => {
@@ -104,6 +104,7 @@ describe('App', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('.app-shell__desktop-nav a[href="/play-log"]')?.classList.contains('is-active')).toBe(true);
     expect(element.querySelector('.app-shell__desktop-nav a[href="/manage"]')?.classList.contains('is-active')).toBe(false);
+    expect(element.querySelector('.app-shell__mobile-nav a[href="/play-log"]')?.classList.contains('is-active')).toBe(true);
     expect(element.querySelector('.app-shell__mobile-nav a[href="/manage"]')?.classList.contains('is-active')).toBe(false);
   });
 });

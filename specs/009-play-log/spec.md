@@ -72,9 +72,10 @@ Observed current state:
 - Existing CRUD, Library, and Random Picker DTOs expose enough state for the
   frontend to know whether a game is currently `Owned`.
 - The authenticated Angular shell currently exposes Home, Library, Pick, and
-  Manage in desktop and mobile navigation. Manual review now requires adding Play
-  Log to desktop primary navigation only. Feature 008's mobile bottom navigation
-  remains exactly Home, Library, Pick, and Manage.
+  Manage in desktop and mobile navigation. Manual review required adding Play
+  Log to desktop primary navigation. Amended 2026-12-03 (UI/UX review GL-35,
+  owner decision): the mobile bottom navigation is Home, Library, Pick, Play Log,
+  and Manage.
 - Current EF ownership flows through `LibraryEntry.Library`; there is no existing
   second ownership path from gameplay/user-owned child rows directly to
   `libraries`.
@@ -139,7 +140,8 @@ Feature 009 must NOT introduce:
 - New backend projects, NgRx, MediatR, CQRS frameworks, generic repositories,
   Unit of Work abstractions, Redis, GraphQL, Elasticsearch/OpenSearch, or other
   architecture changes.
-- A fifth mobile bottom-navigation item.
+- A fifth mobile bottom-navigation item (superseded 2026-12-03: Play Log is now
+  the fifth tab, GL-35).
 
 ## Domain Decisions
 
@@ -860,8 +862,8 @@ Navigation requirements:
 - When the desktop route is `/play-log`, Play Log must show active navigation
   state visually and semantically through the same active-state pattern as other
   desktop nav links.
-- Do not add a fifth mobile bottom-navigation item.
-- The existing mobile bottom navigation remains Home, Library, Pick, and Manage.
+- Mobile bottom navigation is Home, Library, Pick, Play Log, and Manage
+  (amended 2026-12-03, owner decision in the UI/UX review, GL-35).
 - Home provides Play Log discoverability through a clear Play Log / recent
   activity card or action linking to `/play-log`.
 - `/play-log` is not a management destination and must not make Manage active in
@@ -944,7 +946,8 @@ Navigation requirements:
 2. Home provides a discoverable path to Play Log.
 3. Desktop top navigation contains Play Log.
 4. `/play-log` has active desktop navigation state.
-5. Mobile bottom navigation remains exactly Home, Library, Pick, and Manage.
+5. Mobile bottom navigation is exactly Home, Library, Pick, Play Log, and Manage
+   (amended 2026-12-03, GL-35).
 6. `/play-log` does not activate Manage in mobile navigation.
 7. Play Log page lists entries newest first with game name, type, cover or
    placeholder, and played timestamp in the user's browser-local date/time.
@@ -1128,8 +1131,9 @@ Add tests for:
 - Failed log shows readable error.
 - `401` clears local auth session and navigates to `/login`.
 - Desktop top navigation includes Play Log and marks `/play-log` active.
-- Mobile bottom navigation remains Home, Library, Pick, and Manage and does not
-  mark Manage active for `/play-log`.
+- Mobile bottom navigation is Home, Library, Pick, Play Log, and Manage (amended
+  2026-12-03, GL-35), marks Play Log active for `/play-log`, and does not mark
+  Manage active there.
 - Play Log card `Edit` action is visible.
 - Edit dialog opens prepopulated with the entry's PlayedAt and DurationMinutes.
 - Edit Save sends the correct PUT body and does not send game, library-entry,
