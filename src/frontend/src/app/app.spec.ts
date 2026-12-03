@@ -82,6 +82,17 @@ describe('App', () => {
     expect(mobileLinks).toEqual(['Home', 'Library', 'Pick', 'Manage']);
   });
 
+  it('shows a 44px account button with the email initial that opens Account (GL-35)', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const account = element.querySelector<HTMLAnchorElement>('.app-shell__account-link');
+    expect(account?.getAttribute('href')).toBe('/account');
+    expect(account?.getAttribute('aria-label')).toMatch(/^Account settings for /);
+    expect(element.querySelector('.app-shell__avatar')?.textContent?.trim()).toMatch(/^[A-Z]$/);
+  });
+
   it('does not mark Manage active on Play Log', async () => {
     const fixture = TestBed.createComponent(App);
     const router = TestBed.inject(Router);

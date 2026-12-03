@@ -16,6 +16,8 @@ export class App {
 
   protected readonly signingOut = signal(false);
   protected readonly email = computed(() => this.auth.session()?.user.email ?? '');
+  /** GL-35: a 44px account button with the email's first letter. */
+  protected readonly accountInitial = computed(() => (this.email().trim()[0] ?? 'A').toUpperCase());
 
   protected get showShell(): boolean {
     const path = this.router.url.split('?')[0];
