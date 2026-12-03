@@ -22,6 +22,11 @@ export class App {
     return !['/login', '/register', '/health', '/forgot-password', '/reset-password'].includes(path);
   }
 
+  /** GL-21: logo and name above the sign-in, register and password pages (not /health). */
+  protected get showAuthBrand(): boolean {
+    return !this.showShell && this.router.url.split('?')[0] !== '/health';
+  }
+
   protected isManageActive(): boolean {
     const path = this.router.url.split('?')[0];
     return ['/manage', '/manage/steam', '/video-games', '/board-games', '/platforms'].some((route) => path.startsWith(route));

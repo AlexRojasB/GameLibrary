@@ -34,15 +34,10 @@
   }
 
   &__mark {
-    display: grid;
+    display: block;
     width: 2.5rem;
     height: 2.5rem;
-    place-items: center;
-    border-radius: 0.9rem;
-    background: var(--color-accent);
-    color: #fffaf1;
-    font-weight: 800;
-    letter-spacing: -0.04em;
+    border-radius: 0.6rem;
     box-shadow: var(--shadow-soft);
   }
 
@@ -134,10 +129,44 @@
 }
 
 .app-auth {
+  // GL-21: start near the top instead of centering in the viewport, so phones do not
+  // open on a large empty band above the form.
   min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  padding: clamp(1.5rem, 6vh, 4rem) 1rem 2rem;
+
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    color: var(--color-ink);
+
+    strong {
+      display: block;
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    small {
+      display: block;
+      color: var(--color-muted);
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+  }
+
+  &__logo {
+    display: block;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 0.85rem;
+    box-shadow: var(--shadow-soft);
+  }
 }
 
 @media (min-width: 760px) {
