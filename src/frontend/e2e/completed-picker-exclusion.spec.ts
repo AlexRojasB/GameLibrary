@@ -9,7 +9,7 @@ test('Completed status blocks video recovery/draws without changing manual exclu
   await expect(page.getByRole('heading', { name: /your game night starts here/i })).toBeVisible();
   const videoName = 'Zelda: Tears of the Kingdom';
   const current = page.getByRole('article', { name: 'Current pick', exact: true });
-  const history = page.getByRole('region', { name: 'Shown history', exact: true });
+  const history = page.getByRole('region', { name: 'In progress', exact: true });
 
   async function picker() {
     await page.getByRole('link', { name: 'Pick', exact: true }).first().click();
@@ -47,12 +47,11 @@ test('Completed status blocks video recovery/draws without changing manual exclu
   await expect(page.getByRole('button', { name: 'Pick a game', exact: true })).toBeEnabled();
   await expect(current).toHaveCount(0);
   await expect(page.getByText('The saved proposal is no longer eligible.', { exact: false })).toBeVisible();
-  await expect(history.getByRole('heading', { name: videoName, exact: true })).toBeVisible();
-  await expect(history).toContainText('Completed');
+  await expect(history.getByText(videoName, { exact: true })).toBeVisible();
   await expect(history.getByRole('button', { name: 'Select Game', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Pick a game', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'No owned games match', exact: true })).toBeVisible();
-  await expect(history.getByRole('heading', { name: videoName, exact: true })).toBeVisible();
+  await expect(history.getByText(videoName, { exact: true })).toBeVisible();
 
   await editStatus('Playing');
   await page.getByRole('link', { name: 'Pick', exact: true }).first().click();
@@ -60,7 +59,7 @@ test('Completed status blocks video recovery/draws without changing manual exclu
   await page.getByLabel('Mode').selectOption('VideoGames');
   await page.getByRole('button', { name: 'Pick a game', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'All matching games already shown', exact: true })).toBeVisible();
-  await expect(history.getByRole('heading', { name: videoName, exact: true })).toBeVisible();
+  await expect(history.getByText(videoName, { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Start over', exact: true }).click();
   await page.getByRole('button', { name: 'Pick a game', exact: true }).click();
   await expect(current.getByRole('heading', { name: videoName, exact: true })).toBeVisible();

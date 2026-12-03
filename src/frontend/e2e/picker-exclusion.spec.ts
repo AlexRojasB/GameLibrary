@@ -60,8 +60,8 @@ test('Library exclusion blocks Picker draws and stale recovery; re-inclusion pre
   await mode('VideoGames');
   await expect(current).toHaveCount(0);
   await expect(page.getByText('The saved proposal is no longer eligible.', { exact: false })).toBeVisible();
-  const history = page.getByRole('region', { name: 'Shown history', exact: true });
-  await expect(history.getByRole('heading', { name: videoName, exact: true })).toBeVisible();
+  const history = page.getByRole('region', { name: 'In progress', exact: true });
+  await expect(history.getByText(videoName, { exact: true })).toBeVisible();
   await expect(history.getByRole('button', { name: 'Select Game', exact: true })).toHaveCount(0);
 
   await library();
