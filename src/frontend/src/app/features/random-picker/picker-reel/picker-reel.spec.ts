@@ -20,29 +20,56 @@ describe('reelMotionAllowed', () => {
   });
 });
 
-describe('PickerReel semi-roulette', () => {
+describe('PickerReel round track', () => {
   const cover = (key: string): ReelCover => ({ key, name: key.toUpperCase(), coverImageUrl: null, coverUploadId: null });
 
-  it('puts the games already shown on the left, the latest in the frame, and the new game last', async () => {
+  function create(items: ReelCover[]) {
     TestBed.configureTestingModule({ imports: [PickerReel], providers: [
       provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       { provide: SUPABASE_CLIENT, useValue: createMockSupabase(createTestSession()).client },
     ] });
     const fixture = TestBed.createComponent(PickerReel);
-    fixture.componentRef.setInput('pool', ['a', 'b', 'c', 'd', 'e'].map(cover));
-    fixture.componentRef.setInput('trail', [cover('a'), cover('b')]);
-    fixture.componentRef.setInput('result', cover('e'));
+    fixture.componentRef.setInput('items', items);
     fixture.detectChanges();
-    await fixture.whenStable();
+    return fixture;
+  }
+  const hosts = (fixture: { nativeElement: HTMLElement }) =>
+    [...fixture.nativeElement.querySelectorAll('app-cover-image')] as HTMLElement[];
+  const frameX = (fixture: { nativeElement: HTMLElement }) =>
+    (fixture.nativeElement.querySelector('.picker-track__frame') as HTMLElement).style.transform;
+
+  afterEach(() => vi.useRealTimers());
+
+  it('keeps the round in order, oldest on the left, with the frame on the current game', () => {
+    const fixture = create([cover('a'), cover('b'), cover('c')]);
+    expect(hosts(fixture)).toHaveLength(3);
+    expect(hosts(fixture).map((host) => host.classList.contains('is-past'))).toEqual([true, true, false]);
+    expect(frameX(fixture)).toBe('translateX(160px)');
+  });
+
+  it('opens a slot to the right, flips covers, then lands on the result and moves the frame onto it', () => {
+    vi.useFakeTimers();
+    const fixture = create([cover('a'), cover('b')]);
+    let landed = false;
+    fixture.componentInstance.landed.subscribe(() => (landed = true));
+    fixture.componentRef.setInput('spin', { pool: ['a', 'b', 'c', 'd', 'e'].map(cover), result: cover('e') });
     fixture.detectChanges();
 
-    const covers = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.picker-reel__cover')] as HTMLElement[];
-    const names = covers.map((element) => element.textContent?.replace('No cover', '').trim());
-    expect(names.slice(0, 2)).toEqual(['A', 'B']);
-    expect(names.at(-1)).toBe('E');
-    // Shown games never come back as candidates in the same round.
-    expect(names.slice(2, -1).every((name) => name === 'C' || name === 'D')).toBe(true);
-    expect(covers.slice(0, 2).every((element) => element.classList.contains('is-shown'))).toBe(true);
-    expect(covers.at(-1)?.classList).toContain('is-result');
+    const slot = () => fixture.nativeElement.querySelector('.picker-track__slot') as HTMLElement | null;
+    expect(slot()).not.toBeNull();
+    expect(hosts(fixture)).toHaveLength(3);
+    expect(frameX(fixture)).toBe('translateX(80px)');
+    // Games already shown never flash through the new slot.
+    expect(['C', 'D', 'E'].some((name) => slot()!.textContent?.includes(name))).toBe(true);
+
+    vi.advanceTimersByTime(1300);
+    fixture.detectChanges();
+    expect(slot()!.textContent).toContain('E');
+    expect(slot()!.classList).toContain('is-landed');
+    expect(frameX(fixture)).toBe('translateX(160px)');
+    expect(landed).toBe(false);
+
+    vi.advanceTimersByTime(700);
+    expect(landed).toBe(true);
   });
 });

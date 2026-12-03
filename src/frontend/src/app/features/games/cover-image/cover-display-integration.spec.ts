@@ -77,6 +77,13 @@ describe('Managed cover page integration', () => {
     return request;
   }
 
+  // The Picker round track renders its own covers ahead of the cards; reveal only the card under test.
+  function showWithin(selector: string): void {
+    const matching = observers.filter((observer) => observer.target?.closest(selector));
+    expect(matching).toHaveLength(1);
+    matching[0].show();
+  }
+
   function sources(selector: string): (string | null)[] {
     return [...(fixture.nativeElement as HTMLElement).querySelectorAll(selector)].map((image) => image.getAttribute('src'));
   }
@@ -125,7 +132,7 @@ describe('Managed cover page integration', () => {
       round: { ...emptyRound, revision: 1, state: 'SUCCESS', result: first,
         history: [first], shownLibraryEntryIds: ['entry-1'] } satisfies PickerRound });
     page.detectChanges();
-    observers[0].show();
+    showWithin('.random-picker-card--current');
     page.detectChanges();
     contentRequest().flush(new Blob());
     page.detectChanges();
@@ -138,7 +145,7 @@ describe('Managed cover page integration', () => {
       history: [second, first], shownLibraryEntryIds: ['entry-1', 'entry-2'] };
     skipped.flush(acknowledgedRound);
     page.detectChanges();
-    observers.at(-1)!.show();
+    showWithin('.random-picker-card--history');
     page.detectChanges();
     const state = page.componentInstance['currentState']();
     const result = page.componentInstance['currentResult']();
