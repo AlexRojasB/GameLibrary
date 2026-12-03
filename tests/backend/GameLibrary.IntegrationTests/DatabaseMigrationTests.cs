@@ -136,6 +136,8 @@ public class DatabaseMigrationTests
                 "cover_uploads",
                 "currently_playing",
                 "picker_rounds",
+                "picker_history_rounds",
+                "picker_suggestions",
             }.OrderBy(x => x),
             tables.OrderBy(x => x));
     }

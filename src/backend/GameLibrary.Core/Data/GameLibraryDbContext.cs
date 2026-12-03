@@ -93,6 +93,10 @@ public class GameLibraryDbContext : DbContext
 
     public DbSet<PickerRound> PickerRounds => Set<PickerRound>();
 
+    public DbSet<PickerHistoryRound> PickerHistoryRounds => Set<PickerHistoryRound>();
+
+    public DbSet<PickerSuggestion> PickerSuggestions => Set<PickerSuggestion>();
+
     public DbSet<Genre> Genres => Set<Genre>();
 
     public DbSet<GameGenre> GameGenres => Set<GameGenre>();
@@ -402,7 +406,65 @@ public class GameLibraryDbContext : DbContext
             entity.Property(r => r.ShownLibraryEntryIds).HasColumnName("shown_library_entry_ids");
             entity.Property(r => r.LastOperationId).HasColumnName("last_operation_id");
             entity.Property(r => r.LastOperationHash).HasColumnName("last_operation_hash").HasMaxLength(64);
+            entity.Property(r => r.HistoryRoundId).HasColumnName("history_round_id");
             entity.HasOne(r => r.Library).WithMany().HasForeignKey(r => r.LibraryId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<PickerHistoryRound>().WithMany().HasForeignKey(r => r.HistoryRoundId)
+                .HasConstraintName("fk_picker_rounds_history_round").OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<PickerHistoryRound>(entity =>
+        {
+            entity.ToTable("picker_history_rounds", t =>
+            {
+                t.HasCheckConstraint("ck_picker_history_rounds_mode", "mode IN ('All', 'VideoGames', 'BoardGames')");
+                t.HasCheckConstraint("ck_picker_history_rounds_outcome",
+                    "(ended_at IS NULL AND outcome IS NULL) OR (ended_at IS NOT NULL AND outcome IN ('Selected', 'StartedOver'))");
+                t.HasCheckConstraint("ck_picker_history_rounds_filters", "jsonb_typeof(filters) = 'object'");
+            });
+            entity.HasKey(r => r.Id).HasName("pk_picker_history_rounds");
+            entity.Property(r => r.Id).HasColumnName("id");
+            entity.Property(r => r.LibraryId).HasColumnName("library_id");
+            entity.Property(r => r.Mode).HasColumnName("mode").HasConversion<string>().HasMaxLength(20);
+            entity.Property(r => r.StartedAt).HasColumnName("started_at");
+            entity.Property(r => r.EndedAt).HasColumnName("ended_at");
+            entity.Property(r => r.Outcome).HasColumnName("outcome").HasConversion<string>().HasMaxLength(20);
+            entity.Property(r => r.FiltersJson).HasColumnName("filters").HasColumnType("jsonb");
+            entity.HasIndex(r => new { r.LibraryId, r.StartedAt, r.Id })
+                .HasDatabaseName("ix_picker_history_rounds_library_started").IsDescending(false, true, true);
+            // At most one open round per mode.
+            entity.HasIndex(r => new { r.LibraryId, r.Mode }).IsUnique().HasFilter("ended_at IS NULL")
+                .HasDatabaseName("ux_picker_history_rounds_open");
+            entity.HasOne(r => r.Library).WithMany().HasForeignKey(r => r.LibraryId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasMany(r => r.Suggestions).WithOne(s => s.Round).HasForeignKey(s => s.RoundId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PickerSuggestion>(entity =>
+        {
+            entity.ToTable("picker_suggestions", t =>
+            {
+                t.HasCheckConstraint("ck_picker_suggestions_attempt", "attempt >= 1");
+                t.HasCheckConstraint("ck_picker_suggestions_game_type", "game_type IN ('VideoGame', 'BoardGame')");
+                t.HasCheckConstraint("ck_picker_suggestions_disposition",
+                    "(disposition = 'Pending' AND resolved_at IS NULL) OR (disposition IN ('Skipped', 'Selected', 'Dismissed') AND resolved_at IS NOT NULL)");
+            });
+            entity.HasKey(s => s.Id).HasName("pk_picker_suggestions");
+            entity.Property(s => s.Id).HasColumnName("id");
+            entity.Property(s => s.RoundId).HasColumnName("round_id");
+            entity.Property(s => s.LibraryId).HasColumnName("library_id");
+            entity.Property(s => s.Attempt).HasColumnName("attempt");
+            entity.Property(s => s.LibraryEntryId).HasColumnName("library_entry_id");
+            entity.Property(s => s.GameId).HasColumnName("game_id");
+            entity.Property(s => s.GameType).HasColumnName("game_type").HasConversion<string>().HasMaxLength(20);
+            entity.Property(s => s.GameName).HasColumnName("game_name").HasColumnType("text");
+            entity.Property(s => s.SuggestedAt).HasColumnName("suggested_at");
+            entity.Property(s => s.ResolvedAt).HasColumnName("resolved_at");
+            entity.Property(s => s.Disposition).HasColumnName("disposition").HasConversion<string>().HasMaxLength(20);
+            entity.HasIndex(s => new { s.RoundId, s.Attempt }).IsUnique().HasDatabaseName("ux_picker_suggestions_round_attempt");
+            entity.HasIndex(s => s.RoundId, "ux_picker_suggestions_one_pending").IsUnique().HasFilter("disposition = 'Pending'");
+            entity.HasIndex(s => s.RoundId, "ux_picker_suggestions_one_selected").IsUnique().HasFilter("disposition = 'Selected'");
+            entity.HasIndex(s => new { s.LibraryId, s.LibraryEntryId }).HasDatabaseName("ix_picker_suggestions_library_entry");
+            entity.HasOne<Library>().WithMany().HasForeignKey(s => s.LibraryId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<CurrentlyPlayingSlot>(entity =>

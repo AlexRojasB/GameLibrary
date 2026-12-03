@@ -518,6 +518,63 @@ namespace GameLibrary.Core.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GameLibrary.Core.RandomPicker.PickerHistoryRound", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<string>("FiltersJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("filters");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("outcome");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_picker_history_rounds");
+
+                    b.HasIndex("LibraryId", "Mode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_picker_history_rounds_open")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.HasIndex("LibraryId", "StartedAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_picker_history_rounds_library_started");
+
+                    b.ToTable("picker_history_rounds", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_picker_history_rounds_filters", "jsonb_typeof(filters) = 'object'");
+
+                            t.HasCheckConstraint("ck_picker_history_rounds_mode", "mode IN ('All', 'VideoGames', 'BoardGames')");
+
+                            t.HasCheckConstraint("ck_picker_history_rounds_outcome", "(ended_at IS NULL AND outcome IS NULL) OR (ended_at IS NOT NULL AND outcome IN ('Selected', 'StartedOver'))");
+                        });
+                });
+
             modelBuilder.Entity("GameLibrary.Core.RandomPicker.PickerRound", b =>
                 {
                     b.Property<Guid>("LibraryId")
@@ -542,6 +599,10 @@ namespace GameLibrary.Core.Data.Migrations
                         .IsRequired()
                         .HasColumnType("uuid[]")
                         .HasColumnName("history_library_entry_ids");
+
+                    b.Property<Guid?>("HistoryRoundId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("history_round_id");
 
                     b.Property<string>("LastOperationHash")
                         .IsRequired()
@@ -570,6 +631,8 @@ namespace GameLibrary.Core.Data.Migrations
                     b.HasKey("LibraryId", "Mode")
                         .HasName("pk_picker_rounds");
 
+                    b.HasIndex("HistoryRoundId");
+
                     b.ToTable("picker_rounds", null, t =>
                         {
                             t.HasCheckConstraint("ck_picker_rounds_filters", "jsonb_typeof(filters) = 'object'");
@@ -581,6 +644,86 @@ namespace GameLibrary.Core.Data.Migrations
                             t.HasCheckConstraint("ck_picker_rounds_revision", "revision > 0");
 
                             t.HasCheckConstraint("ck_picker_rounds_state", "state IS NULL OR state IN ('Success', 'NoCandidates', 'AllAlreadyShown')");
+                        });
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.RandomPicker.PickerSuggestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempt")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt");
+
+                    b.Property<string>("Disposition")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("disposition");
+
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("game_id");
+
+                    b.Property<string>("GameName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("game_name");
+
+                    b.Property<string>("GameType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("game_type");
+
+                    b.Property<Guid>("LibraryEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_entry_id");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<Guid>("RoundId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("round_id");
+
+                    b.Property<DateTimeOffset>("SuggestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("suggested_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_picker_suggestions");
+
+                    b.HasIndex("LibraryId", "LibraryEntryId")
+                        .HasDatabaseName("ix_picker_suggestions_library_entry");
+
+                    b.HasIndex("RoundId", "Attempt")
+                        .IsUnique()
+                        .HasDatabaseName("ux_picker_suggestions_round_attempt");
+
+                    b.HasIndex(new[] { "RoundId" }, "ux_picker_suggestions_one_pending")
+                        .IsUnique()
+                        .HasFilter("disposition = 'Pending'");
+
+                    b.HasIndex(new[] { "RoundId" }, "ux_picker_suggestions_one_selected")
+                        .IsUnique()
+                        .HasFilter("disposition = 'Selected'");
+
+                    b.ToTable("picker_suggestions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_picker_suggestions_attempt", "attempt >= 1");
+
+                            t.HasCheckConstraint("ck_picker_suggestions_disposition", "(disposition = 'Pending' AND resolved_at IS NULL) OR (disposition IN ('Skipped', 'Selected', 'Dismissed') AND resolved_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_picker_suggestions_game_type", "game_type IN ('VideoGame', 'BoardGame')");
                         });
                 });
 
@@ -829,7 +972,7 @@ namespace GameLibrary.Core.Data.Migrations
                     b.Navigation("LibraryEntry");
                 });
 
-            modelBuilder.Entity("GameLibrary.Core.RandomPicker.PickerRound", b =>
+            modelBuilder.Entity("GameLibrary.Core.RandomPicker.PickerHistoryRound", b =>
                 {
                     b.HasOne("GameLibrary.Core.Libraries.Library", "Library")
                         .WithMany()
@@ -838,6 +981,40 @@ namespace GameLibrary.Core.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Library");
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.RandomPicker.PickerRound", b =>
+                {
+                    b.HasOne("GameLibrary.Core.RandomPicker.PickerHistoryRound", null)
+                        .WithMany()
+                        .HasForeignKey("HistoryRoundId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_picker_rounds_history_round");
+
+                    b.HasOne("GameLibrary.Core.Libraries.Library", "Library")
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Library");
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.RandomPicker.PickerSuggestion", b =>
+                {
+                    b.HasOne("GameLibrary.Core.Libraries.Library", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GameLibrary.Core.RandomPicker.PickerHistoryRound", "Round")
+                        .WithMany("Suggestions")
+                        .HasForeignKey("RoundId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Round");
                 });
 
             modelBuilder.Entity("GameLibrary.Core.Steam.SteamAccount", b =>
@@ -891,6 +1068,11 @@ namespace GameLibrary.Core.Data.Migrations
                     b.Navigation("SteamAccount");
 
                     b.Navigation("SteamLinkRequests");
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.RandomPicker.PickerHistoryRound", b =>
+                {
+                    b.Navigation("Suggestions");
                 });
 #pragma warning restore 612, 618
         }

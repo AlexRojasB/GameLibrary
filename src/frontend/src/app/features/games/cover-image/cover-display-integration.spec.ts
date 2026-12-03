@@ -129,12 +129,12 @@ describe('Managed cover page integration', () => {
     page.detectChanges();
     expect(sources('.random-picker-card--current img')).toEqual(['blob:display-1']);
 
-    page.componentInstance['another']();
-    const anotherPick = http.expectOne((request) => request.method === 'POST' && request.url.endsWith('/random-picker/pick'));
-    expect(anotherPick.request.body.roundRevision).toBe(1);
+    page.componentInstance['skip']();
+    const skipped = http.expectOne((request) => request.method === 'POST' && request.url.endsWith('/random-picker/rounds/All/skip'));
+    expect(skipped.request.body.roundRevision).toBe(1);
     const acknowledgedRound: PickerRound = { ...emptyRound, revision: 2, state: 'SUCCESS', result: second,
       history: [second, first], shownLibraryEntryIds: ['entry-1', 'entry-2'] };
-    anotherPick.flush({ state: 'SUCCESS', result: second, round: acknowledgedRound });
+    skipped.flush(acknowledgedRound);
     page.detectChanges();
     observers.at(-1)!.show();
     page.detectChanges();
@@ -153,12 +153,11 @@ describe('Managed cover page integration', () => {
     expect((page.nativeElement as HTMLElement).querySelector('.random-picker-card--history')?.textContent).toContain('Cover unavailable');
     expect(sources('.random-picker-card--current img')).toEqual([external.coverImageUrl]);
 
-    page.componentInstance['another']();
-    const next = http.expectOne((request) => request.url.endsWith('/random-picker/pick'));
-    expect(next.request.body).toMatchObject({ mode: 'All', roundRevision: 2 });
+    page.componentInstance['skip']();
+    const next = http.expectOne((request) => request.url.endsWith('/random-picker/rounds/All/skip'));
+    expect(next.request.body).toMatchObject({ roundRevision: 2 });
     expect(next.request.body).not.toHaveProperty('shownLibraryEntryIds');
-    next.flush({ state: 'ALL_ALREADY_SHOWN', result: null,
-      round: { ...acknowledgedRound, revision: 3, state: 'ALL_ALREADY_SHOWN', result: null } satisfies PickerRound });
+    next.flush({ ...acknowledgedRound, revision: 3, state: 'ALL_ALREADY_SHOWN', result: null } satisfies PickerRound);
     page.detectChanges();
     expect(page.componentInstance['visibleHistory']()).toEqual([second, first]);
     expect(page.componentInstance['currentState']()).toBe('ALL_ALREADY_SHOWN');

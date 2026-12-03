@@ -2,7 +2,7 @@ using GameLibrary.Core.Libraries;
 
 namespace GameLibrary.Core.RandomPicker;
 
-// Three current recovery slots, not completed-round history or game snapshots.
+// Three current recovery slots. Closed rounds live in PickerHistoryRound (spec 032).
 public sealed class PickerRound
 {
     public Guid LibraryId { get; set; }
@@ -15,6 +15,7 @@ public sealed class PickerRound
     public Guid[] ShownLibraryEntryIds { get; set; } = [];
     public Guid LastOperationId { get; set; }
     public string LastOperationHash { get; set; } = string.Empty;
+    public Guid? HistoryRoundId { get; set; }
     public Library Library { get; set; } = null!;
 }
 

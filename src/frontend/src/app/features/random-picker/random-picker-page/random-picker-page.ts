@@ -1,11 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Observable, takeUntil } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { CurrentlyPlayingService } from '../../currently-playing/currently-playing.service';
 import { CoverImage } from '../../games/cover-image/cover-image';
 import { editRequestState } from '../../games/edit-request';
 import type { InteractionType } from '../../games/board-game';
@@ -34,13 +33,12 @@ const MODES: { value: RandomPickerMode; label: string }[] = [
 
 @Component({
   selector: 'app-random-picker-page',
-  imports: [CoverImage],
+  imports: [CoverImage, RouterLink],
   templateUrl: './random-picker-page.html',
   styleUrl: './random-picker-page.scss',
 })
 export class RandomPickerPage {
   private readonly rounds = inject(PickerRoundService);
-  private readonly currentlyPlaying = inject(CurrentlyPlayingService);
   private readonly platformsService = inject(PlatformsService);
   private readonly genresService = inject(GenresService);
   private readonly auth = inject(AuthService);
@@ -62,7 +60,8 @@ export class RandomPickerPage {
   protected readonly genres = signal<Genre[]>([]);
   protected readonly filtersOpen = signal(false);
   protected readonly selectionPending = signal(false);
-  protected readonly selectedGameId = signal<string | null>(null);
+  // Select Game closes the round (spec 032), so its confirmation outlives the card.
+  protected readonly selectedName = signal<string | null>(null);
   protected readonly selectionError = signal('');
   protected readonly filterSummary = computed(() => filterSummary(this.mode(), this.filters()));
   protected readonly historyItems = computed(() => {
@@ -81,7 +80,7 @@ export class RandomPickerPage {
     this.auth.subjectChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       this.clearLocalRound();
       this.selectionPending.set(false);
-      this.selectedGameId.set(null);
+      this.selectedName.set(null);
       this.selectionError.set('');
       if (this.auth.isAuthenticated()) {
         this.mode.set('All');
@@ -93,15 +92,18 @@ export class RandomPickerPage {
   }
 
   protected selectGame(item: RandomPickerItem): void {
-    if (this.selectionPending() || this.selectedGameId() === item.gameId) return;
+    if (this.selectionPending() || !this.ready() || this.loading()) return;
+    const generation = ++this.pickGeneration;
     this.selectionPending.set(true);
     this.selectionError.set('');
-    this.currentlyPlaying.select(item.gameId)
+    this.rounds.select(this.mode())
       .pipe(takeUntilDestroyed(this.destroyRef), takeUntil(this.auth.subjectChanges))
       .subscribe({
-        next: () => {
+        next: (round) => {
           this.selectionPending.set(false);
-          this.selectedGameId.set(item.gameId);
+          if (generation !== this.pickGeneration) return;
+          this.applyRound(round);
+          this.selectedName.set(item.name);
         },
         error: (error: HttpErrorResponse) => {
           this.selectionPending.set(false);
@@ -109,27 +111,29 @@ export class RandomPickerPage {
             this.handleSessionExpired();
             return;
           }
-          if (this.currentResult()?.gameId === item.gameId) {
-            this.selectionError.set(error.status === 404 || error.status === 409
-              ? 'This game is no longer available to select. Pick another game.'
-              : 'Unable to confirm selection. Check Currently Playing on Home before selecting again.');
-          }
+          if (generation !== this.pickGeneration || this.currentResult()?.gameId !== item.gameId) return;
+          this.ready.set(false);
+          this.selectionError.set(error.status === 409
+            ? 'This game is no longer available to select. Reload round before continuing.'
+            : 'Unable to confirm selection. Check Currently Playing on Home, then reload round.');
         },
       });
   }
 
   protected pick(): void {
-    this.sendPick();
+    this.sendPick(false);
   }
 
-  protected another(): void {
-    this.sendPick();
+  // Explicit rejection: recorded as Skipped in Picker history, then the next game is drawn.
+  protected skip(): void {
+    this.sendPick(true);
   }
 
   protected onMode(value: string): void {
     const nextMode = value as RandomPickerMode;
     if (nextMode === this.mode()) return;
     this.mode.set(nextMode);
+    this.selectedName.set(null);
     this.reloadRound();
   }
 
@@ -177,8 +181,9 @@ export class RandomPickerPage {
   }
 
   protected resetShownHistory(): void {
-    if (!this.ready() || this.loading()) return;
+    if (!this.ready() || this.loading() || this.selectionPending()) return;
     this.loading.set(true);
+    this.selectedName.set(null);
     this.observeRound(this.rounds.reset(this.mode()), ++this.pickGeneration);
   }
 
@@ -246,13 +251,28 @@ export class RandomPickerPage {
     return `${item.minimumPlayers}-${item.maximumPlayers} players`;
   }
 
-  private sendPick(): void {
-    if (!this.ready() || this.loading()) return;
+  private sendPick(skip: boolean): void {
+    if (!this.ready() || this.loading() || this.selectionPending()) return;
     const generation = ++this.pickGeneration;
     this.loading.set(true);
     this.error.set('');
+    this.selectedName.set(null);
 
-    this.observeRound(this.rounds.pick(this.mode(), filtersForMode(this.mode(), this.filters())), generation);
+    this.observeRound(skip
+      ? this.rounds.skip(this.mode())
+      : this.rounds.pick(this.mode(), filtersForMode(this.mode(), this.filters())), generation);
+  }
+
+  private applyRound(round: PickerRound): void {
+    this.loading.set(false);
+    this.ready.set(true);
+    this.filters.set(round.filters);
+    this.currentState.set(round.state);
+    this.currentResult.set(round.result);
+    this.visibleHistory.set(round.history);
+    this.shownLibraryEntryIds.set(round.shownLibraryEntryIds);
+    this.proposalUnavailable.set(round.proposalUnavailable);
+    this.selectionError.set('');
   }
 
   private observeRound(request: Observable<PickerRound>, generation: number): void {
@@ -261,15 +281,7 @@ export class RandomPickerPage {
         if (generation !== this.pickGeneration) {
           return;
         }
-        this.loading.set(false);
-        this.ready.set(true);
-        this.filters.set(round.filters);
-        this.currentState.set(round.state);
-        this.currentResult.set(round.result);
-        this.visibleHistory.set(round.history);
-        this.shownLibraryEntryIds.set(round.shownLibraryEntryIds);
-        this.proposalUnavailable.set(round.proposalUnavailable);
-        this.selectionError.set('');
+        this.applyRound(round);
       },
       error: (error: HttpErrorResponse) => {
         if (generation !== this.pickGeneration) {
