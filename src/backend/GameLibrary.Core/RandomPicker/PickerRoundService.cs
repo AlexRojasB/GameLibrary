@@ -2,6 +2,7 @@ using System.Data;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using GameLibrary.Core.CurrentlyPlaying;
 using GameLibrary.Core.Data;
 using GameLibrary.Core.Games;
 using GameLibrary.Core.Libraries;
@@ -9,7 +10,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameLibrary.Core.RandomPicker;
 
-public sealed class PickerRoundService(GameLibraryDbContext db, LibraryService libraries, RandomPickerService picker)
+public sealed class PickerRoundService(GameLibraryDbContext db, LibraryService libraries, RandomPickerService picker,
+    CurrentlyPlayingService currentlyPlaying)
 {
     public async Task<PickerRoundView> GetAsync(string userId, string mode, CancellationToken ct)
     {
@@ -37,6 +39,15 @@ public sealed class PickerRoundService(GameLibraryDbContext db, LibraryService l
         var parsed = RandomPickerRules.Parse(request with { ShownLibraryEntryIds = [] });
         return MutateAsync(userId, parsed.Mode, "pick", parsed, revision, operationId, ct);
     }
+
+    // Spec 032: explicit rejection of the current proposal, then the next draw with the
+    // round's saved filters, in one transaction.
+    public Task<PickerRoundView> SkipAsync(string userId, string mode, long? revision, Guid? operationId, CancellationToken ct) =>
+        MutateAsync(userId, RandomPickerRules.ParseMode(mode), "skip", null, revision, operationId, ct);
+
+    // Spec 032: Select Game on the round's own proposal sets Currently Playing and closes the round.
+    public Task<PickerRoundView> SelectAsync(string userId, string mode, long? revision, Guid? operationId, CancellationToken ct) =>
+        MutateAsync(userId, RandomPickerRules.ParseMode(mode), "select", null, revision, operationId, ct);
 
     public Task<PickerRoundView> ResetAsync(string userId, string mode, long? revision, Guid? operationId, CancellationToken ct) =>
         MutateAsync(userId, RandomPickerRules.ParseMode(mode), "reset", null, revision, operationId, ct);
@@ -69,33 +80,82 @@ public sealed class PickerRoundService(GameLibraryDbContext db, LibraryService l
             db.PickerRounds.Add(round);
         }
 
+        var now = DateTimeOffset.UtcNow;
+        var history = round.HistoryRoundId is { } historyId
+            ? await db.PickerHistoryRounds.Include(h => h.Suggestions).SingleOrDefaultAsync(h => h.Id == historyId, ct)
+            : null;
+        var pending = history?.Suggestions.SingleOrDefault(x => x.Disposition == PickerSuggestionDisposition.Pending);
+
         if (operation == "reset")
         {
-            round.HistoryLibraryEntryIds = [];
-            round.ShownLibraryEntryIds = [];
+            Resolve(pending, PickerSuggestionDisposition.Dismissed, now);
+            Close(round, history, PickerRoundOutcome.StartedOver, now);
+            ClearRound(round);
+        }
+        else if (operation == "select")
+        {
+            if (round.CurrentLibraryEntryId is not { } currentId) throw new PickerProposalRequiredException();
+            var savedFilters = RandomPickerRules.Parse(JsonSerializer.Deserialize<RandomPickerRequest>(round.FiltersJson)!);
+            var gameId = await picker.Candidates(userId, savedFilters)
+                .Where(g => g.LibraryEntry.Id == currentId).Select(g => (Guid?)g.Id).SingleOrDefaultAsync(ct)
+                ?? throw new PickerProposalUnavailableException();
+            await currentlyPlaying.UpsertLockedAsync(library.Id, gameId, ct);
+            if (pending is not null && pending.LibraryEntryId == currentId)
+                Resolve(pending, PickerSuggestionDisposition.Selected, now);
+            else Resolve(pending, PickerSuggestionDisposition.Dismissed, now);
+            Close(round, history, PickerRoundOutcome.Selected, now);
+            ClearRound(round);
+        }
+        else if (operation == "filters")
+        {
+            round.FiltersJson = JsonSerializer.Serialize(context);
+            Resolve(pending, PickerSuggestionDisposition.Dismissed, now);
             round.CurrentLibraryEntryId = null;
             round.State = null;
         }
         else
         {
-            round.FiltersJson = JsonSerializer.Serialize(context);
-            if (operation == "filters")
+            // pick: a still-pending proposal (stale recovery or legacy client) is
+            // dismissed, never counted as a rejection. skip: explicit rejection.
+            if (operation == "skip")
             {
-                round.CurrentLibraryEntryId = null;
-                round.State = null;
+                if (round.CurrentLibraryEntryId is null) throw new PickerProposalRequiredException();
+                filters = RandomPickerRules.Parse(JsonSerializer.Deserialize<RandomPickerRequest>(round.FiltersJson)!);
+                Resolve(pending, PickerSuggestionDisposition.Skipped, now);
             }
             else
             {
-                var result = await picker.PickInTransactionAsync(userId,
-                    filters! with { ShownLibraryEntryIds = round.ShownLibraryEntryIds }, ct);
-                round.State = result.State;
-                round.CurrentLibraryEntryId = result.Result?.LibraryEntryId;
-                if (result.Result is { } item)
+                round.FiltersJson = JsonSerializer.Serialize(context);
+                Resolve(pending, PickerSuggestionDisposition.Dismissed, now);
+            }
+            // Flush the resolution first so the one-pending-per-round index never sees two.
+            if (pending is not null) await db.SaveChangesAsync(ct);
+            var result = await picker.PickInTransactionAsync(userId,
+                filters! with { ShownLibraryEntryIds = round.ShownLibraryEntryIds }, ct);
+            round.State = result.State;
+            round.CurrentLibraryEntryId = result.Result?.LibraryEntryId;
+            if (result.Result is { } item)
+            {
+                round.HistoryLibraryEntryIds = [item.LibraryEntryId,
+                    .. round.HistoryLibraryEntryIds.Where(id => id != item.LibraryEntryId)];
+                round.ShownLibraryEntryIds = [.. round.ShownLibraryEntryIds, item.LibraryEntryId];
+                if (history is null)
                 {
-                    round.HistoryLibraryEntryIds = [item.LibraryEntryId,
-                        .. round.HistoryLibraryEntryIds.Where(id => id != item.LibraryEntryId)];
-                    round.ShownLibraryEntryIds = [.. round.ShownLibraryEntryIds, item.LibraryEntryId];
+                    history = new PickerHistoryRound
+                    {
+                        Id = Guid.NewGuid(), LibraryId = library.Id, Mode = mode, StartedAt = now,
+                        FiltersJson = round.FiltersJson,
+                    };
+                    db.PickerHistoryRounds.Add(history);
+                    round.HistoryRoundId = history.Id;
                 }
+                db.PickerSuggestions.Add(new PickerSuggestion
+                {
+                    Id = Guid.NewGuid(), RoundId = history.Id, LibraryId = library.Id,
+                    Attempt = history.Suggestions.Count == 0 ? 1 : history.Suggestions.Max(x => x.Attempt) + 1,
+                    LibraryEntryId = item.LibraryEntryId, GameId = item.GameId, GameType = item.GameType,
+                    GameName = item.Name, SuggestedAt = now, Disposition = PickerSuggestionDisposition.Pending,
+                });
             }
         }
         round.Revision++;
@@ -105,6 +165,66 @@ public sealed class PickerRoundService(GameLibraryDbContext db, LibraryService l
         var view = await ViewAsync(userId, round, ct);
         await transaction.CommitAsync(ct);
         return view;
+    }
+
+    // Read-only, owner-scoped, newest first. Reads never create a Library. Current game
+    // name/cover when the entry still exists; otherwise the stored name, marked removed.
+    public async Task<PickerHistoryPage> HistoryAsync(string userId, string? cursor, int? limit, CancellationToken ct)
+    {
+        var take = Math.Clamp(limit ?? 20, 1, 50);
+        var rounds = db.PickerHistoryRounds.AsNoTracking().Where(r => r.Library.UserId == userId);
+        if (cursor is not null)
+        {
+            var parts = cursor.Split('_');
+            if (parts.Length != 2 || !long.TryParse(parts[0], out var ticks) || !Guid.TryParse(parts[1], out var afterId))
+                throw new InvalidRandomPickerQueryException("Invalid history cursor.");
+            var at = new DateTimeOffset(ticks, TimeSpan.Zero);
+            rounds = rounds.Where(r => r.StartedAt < at || (r.StartedAt == at && r.Id.CompareTo(afterId) < 0));
+        }
+        var page = await rounds.OrderByDescending(r => r.StartedAt).ThenByDescending(r => r.Id)
+            .Take(take + 1).Include(r => r.Suggestions).AsSplitQuery().ToListAsync(ct);
+        var more = page.Count > take;
+        if (more) page.RemoveAt(take);
+
+        var entryIds = page.SelectMany(r => r.Suggestions).Select(x => x.LibraryEntryId).Distinct().ToArray();
+        var current = entryIds.Length == 0 ? [] : await db.Games.AsNoTracking()
+            .Where(g => g.LibraryEntry.Library.UserId == userId && entryIds.Contains(g.LibraryEntry.Id))
+            .Select(g => new { EntryId = g.LibraryEntry.Id, g.Name, g.CoverImageUrl, g.CoverUploadId })
+            .ToListAsync(ct);
+        var byId = current.ToDictionary(g => g.EntryId);
+        var views = page.Select(r => new PickerHistoryRoundView(r.Id, r.Mode, r.StartedAt, r.EndedAt, r.Outcome,
+            r.Suggestions.OrderBy(x => x.Attempt).Select(x => byId.TryGetValue(x.LibraryEntryId, out var g)
+                ? new PickerHistorySuggestionView(x.Attempt, x.LibraryEntryId, x.GameId, x.GameType, g.Name,
+                    g.CoverImageUrl, g.CoverUploadId, false, x.SuggestedAt, x.ResolvedAt, x.Disposition)
+                : new PickerHistorySuggestionView(x.Attempt, x.LibraryEntryId, x.GameId, x.GameType, x.GameName,
+                    null, null, true, x.SuggestedAt, x.ResolvedAt, x.Disposition)).ToArray())).ToArray();
+        var last = page.LastOrDefault();
+        return new(views, more && last is not null ? $"{last.StartedAt.UtcTicks}_{last.Id}" : null);
+    }
+
+    private static void Resolve(PickerSuggestion? suggestion, PickerSuggestionDisposition disposition, DateTimeOffset now)
+    {
+        if (suggestion is null) return;
+        suggestion.Disposition = disposition;
+        suggestion.ResolvedAt = now;
+    }
+
+    private static void Close(PickerRound round, PickerHistoryRound? history, PickerRoundOutcome outcome, DateTimeOffset now)
+    {
+        if (history is not null)
+        {
+            history.Outcome = outcome;
+            history.EndedAt = now;
+        }
+        round.HistoryRoundId = null;
+    }
+
+    private static void ClearRound(PickerRound round)
+    {
+        round.HistoryLibraryEntryIds = [];
+        round.ShownLibraryEntryIds = [];
+        round.CurrentLibraryEntryId = null;
+        round.State = null;
     }
 
     private async Task<PickerRoundView> ViewAsync(string userId, PickerRound round, CancellationToken ct)

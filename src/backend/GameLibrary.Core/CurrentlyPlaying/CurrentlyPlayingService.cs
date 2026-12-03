@@ -40,8 +40,17 @@ public sealed class CurrentlyPlayingService(GameLibraryDbContext db)
         var library = await db.Libraries.FromSqlInterpolated(
             $"SELECT * FROM libraries WHERE user_id = {userId} FOR UPDATE")
             .AsNoTracking().SingleOrDefaultAsync(ct) ?? throw new SelectionNotFoundException();
+        await UpsertLockedAsync(library.Id, gameId, ct);
+        var result = await GetAsync(userId, ct);
+        await transaction.CommitAsync(ct);
+        return result;
+    }
+
+    // Caller must hold the Library row lock inside its own transaction (spec 014 order).
+    internal async Task UpsertLockedAsync(Guid libraryId, Guid gameId, CancellationToken ct)
+    {
         var entry = await db.LibraryEntries.AsNoTracking()
-            .Where(e => e.LibraryId == library.Id && e.GameId == gameId)
+            .Where(e => e.LibraryId == libraryId && e.GameId == gameId)
             .Select(e => new { e.Id, e.AcquisitionStatus, e.IsExcludedFromPicker, e.GameStatus, e.Game.GameType })
             .SingleOrDefaultAsync(ct) ?? throw new SelectionNotFoundException();
         if (entry.AcquisitionStatus != AcquisitionStatus.Owned) throw new SelectionNotOwnedException();
@@ -53,13 +62,10 @@ public sealed class CurrentlyPlayingService(GameLibraryDbContext db)
         // selection is a no-op; replacing one type never rewrites the other slot.
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO currently_playing (library_id, game_type, library_entry_id)
-            VALUES ({library.Id}, {type}, {entry.Id})
+            VALUES ({libraryId}, {type}, {entry.Id})
             ON CONFLICT (library_id, game_type) DO UPDATE
             SET library_entry_id = EXCLUDED.library_entry_id
             WHERE currently_playing.library_entry_id <> EXCLUDED.library_entry_id
             """, ct);
-        var result = await GetAsync(userId, ct);
-        await transaction.CommitAsync(ct);
-        return result;
     }
 }

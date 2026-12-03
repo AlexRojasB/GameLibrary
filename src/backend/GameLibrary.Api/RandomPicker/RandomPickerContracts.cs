@@ -45,3 +45,16 @@ public sealed record RandomPickerItemResponse(
     string? InteractionType,
     bool IsFamilyFriendly,
     Guid? CoverUploadId);
+
+public sealed record PickerSelectResponse(PickerRoundResponse Round, CurrentlyPlaying.CurrentlyPlayingResponse CurrentlyPlaying);
+
+public sealed record PickerHistorySuggestionResponse(
+    int Attempt, Guid LibraryEntryId, Guid GameId, string GameType, string Name,
+    string? CoverImageUrl, Guid? CoverUploadId, bool Removed,
+    DateTimeOffset SuggestedAt, DateTimeOffset? ResolvedAt, string Disposition);
+
+public sealed record PickerHistoryRoundResponse(
+    Guid Id, string Mode, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, string? Outcome,
+    IReadOnlyList<PickerHistorySuggestionResponse> Suggestions);
+
+public sealed record PickerHistoryResponse(IReadOnlyList<PickerHistoryRoundResponse> Rounds, string? NextCursor);
