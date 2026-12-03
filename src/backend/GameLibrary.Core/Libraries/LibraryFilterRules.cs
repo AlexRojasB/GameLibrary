@@ -98,7 +98,8 @@ public static class LibraryFilterRules
         ParseInteractionTypes(request.InteractionTypes),
         ParseGameStatuses(request.GameStatuses),
         ParseFamilyFriendlyOnly(request.FamilyFriendlyOnly),
-        ParseSort(request.Sort));
+        ParseSort(request.Sort),
+        ParseHidePickerExcluded(request.HidePickerExcluded));
 
     public static bool ParseFamilyFriendlyOnly(string? value)
     {
@@ -110,6 +111,18 @@ public static class LibraryFilterRules
         return bool.TryParse(value, out var parsed)
             ? parsed
             : throw new InvalidLibraryQueryException("Family friendly only must be a boolean.");
+    }
+
+    public static bool ParseHidePickerExcluded(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        return bool.TryParse(value, out var parsed)
+            ? parsed
+            : throw new InvalidLibraryQueryException("Hide Picker excluded must be a boolean.");
     }
 
     private static IReadOnlyList<TEnum> ParseEnumList<TEnum>(IReadOnlyList<string>? values, string errorMessage)

@@ -57,6 +57,26 @@ public sealed class PickerExclusionEndpointTests(RandomPickerTestFactory factory
     }
 
     [Fact]
+    public async Task LibraryCanHidePickerExcludedGamesAcrossTypes()
+    {
+        using var client = Client();
+        var excludedVideo = await Create(client, "VideoGame");
+        var includedVideo = await Create(client, "VideoGame");
+        var excludedBoard = await Create(client, "BoardGame");
+        var includedBoard = await Create(client, "BoardGame");
+        await Set(client, excludedVideo, true);
+        await Set(client, excludedBoard, true);
+
+        Assert.Equal(4, (await client.GetFromJsonAsync<LibraryItemResponse[]>("/library"))!.Length);
+        Assert.Equal(4, (await client.GetFromJsonAsync<LibraryItemResponse[]>("/library?hidePickerExcluded=false"))!.Length);
+        var visible = (await client.GetFromJsonAsync<LibraryItemResponse[]>("/library?hidePickerExcluded=true"))!;
+        Assert.Equal(new[] { includedBoard, includedVideo }.Order(), visible.Select(i => i.Id).Order());
+        var videoOnly = (await client.GetFromJsonAsync<LibraryItemResponse[]>("/library?hidePickerExcluded=true&gameType=VideoGame"))!;
+        Assert.Equal(includedVideo, Assert.Single(videoOnly).Id);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/library?hidePickerExcluded=yes")).StatusCode);
+    }
+
+    [Fact]
     public async Task AuthenticationValidationAndOwnershipCannotBeOverriddenAndDoNotBootstrapLibrary()
     {
         using var anonymous = factory.CreateClient();

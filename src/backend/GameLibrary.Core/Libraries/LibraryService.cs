@@ -100,6 +100,11 @@ public class LibraryService
             query = query.Where(g => g.IsFamilyFriendly);
         }
 
+        if (parsed.HidePickerExcluded)
+        {
+            query = query.Where(g => !g.LibraryEntry.IsExcludedFromPicker);
+        }
+
         if (parsed.RatingMin is not null)
         {
             query = query.Where(g => g.LibraryEntry.Rating >= parsed.RatingMin);
