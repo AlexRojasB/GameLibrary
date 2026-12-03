@@ -1,16 +1,54 @@
 form {
   display: flex;
   flex-direction: column;
+  gap: 0.85rem;
+  max-width: 34rem;
+}
+
+.board-game-form__section,
+.board-game-form__grid {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.board-game-form__group {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+
+  legend {
+    padding: 0 0.25rem;
+    font-weight: 800;
+  }
+}
+
+.board-game-form__check-card {
+  display: flex;
+  align-items: center;
   gap: 0.5rem;
-  max-width: 28rem;
+  width: fit-content;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+  font-weight: 700;
 }
 
 .board-game-form__error {
-  color: #b3261e;
+  color: var(--color-danger);
+  margin: 0;
+}
+
+.board-game-form__hint {
+  color: var(--color-muted);
   margin: 0;
 }
 
 .board-game-form__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }

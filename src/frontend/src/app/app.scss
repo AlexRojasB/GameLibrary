@@ -1,0 +1,251 @@
+.app-shell {
+  min-height: 100vh;
+  padding-bottom: 5.5rem;
+
+  &__topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    justify-content: space-between;
+    padding: 0.85rem clamp(1rem, 4vw, 3rem);
+    border-bottom: 1px solid var(--color-line);
+    background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+    backdrop-filter: blur(16px);
+  }
+
+  &__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: max-content;
+    color: var(--color-ink);
+    text-decoration: none;
+
+    small {
+      display: block;
+      color: var(--color-muted);
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+  }
+
+  &__mark {
+    display: block;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.6rem;
+    box-shadow: var(--shadow-soft);
+  }
+
+  &__desktop-nav,
+  &__mobile-nav {
+    a {
+      color: var(--color-muted);
+      font-weight: 700;
+      text-decoration: none;
+
+      &.is-active {
+        color: var(--color-accent-strong);
+      }
+    }
+  }
+
+  &__desktop-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.3rem;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: var(--color-surface-raised);
+
+    a {
+      padding: 0.55rem 0.9rem;
+      border-radius: 999px;
+
+      &.is-active {
+        background: var(--color-accent-soft);
+      }
+    }
+  }
+
+  &__account {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+
+    a {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 2.75rem;
+      max-width: 18rem;
+      color: var(--color-muted);
+      font-size: 0.92rem;
+      text-decoration: none;
+
+      &.is-active {
+        color: inherit;
+      }
+    }
+  }
+
+  &__account .button {
+    min-height: 2.75rem;
+  }
+
+  &__email {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-decoration: underline;
+  }
+
+  &__avatar {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--color-line);
+    border-radius: 50%;
+    background: var(--color-accent-soft);
+    color: var(--color-accent-strong);
+    font-weight: 900;
+  }
+
+  &__account-link.is-active &__avatar {
+    border-color: var(--color-accent);
+  }
+
+  &__content {
+    width: min(1120px, calc(100% - 2rem));
+    margin: 0 auto;
+    padding: clamp(1.25rem, 3vw, 2.5rem) 0 2rem;
+  }
+
+  &__mobile-nav {
+    position: fixed;
+    right: 0.75rem;
+    bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    left: 0.75rem;
+    z-index: 20;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0.25rem;
+    padding: 0.35rem;
+    border: 1px solid var(--color-line);
+    border-radius: 1.4rem;
+    background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+    box-shadow: var(--shadow-soft);
+    backdrop-filter: blur(18px);
+
+    // GL-35: icon + label, at least 48px tall, clear of the home indicator.
+    a {
+      display: grid;
+      justify-items: center;
+      gap: 0.15rem;
+      min-height: 3rem;
+      padding: 0.4rem 0.25rem;
+      border-radius: 1rem;
+      font-size: 0.78rem;
+      text-align: center;
+
+      svg {
+        width: 1.35rem;
+        height: 1.35rem;
+        fill: currentColor;
+        stroke: currentColor;
+        stroke-width: 0;
+      }
+
+      &.is-active {
+        background: var(--color-accent-soft);
+      }
+    }
+
+    a[href='/manage'] svg {
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+    }
+  }
+}
+
+.app-auth {
+  // GL-21: start near the top instead of centering in the viewport, so phones do not
+  // open on a large empty band above the form.
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  padding: clamp(1.5rem, 6vh, 4rem) 1rem 2rem;
+
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    color: var(--color-ink);
+
+    strong {
+      display: block;
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    small {
+      display: block;
+      color: var(--color-muted);
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+  }
+
+  &__logo {
+    display: block;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 0.85rem;
+    box-shadow: var(--shadow-soft);
+  }
+}
+
+@media (min-width: 760px) {
+  .app-shell {
+    padding-bottom: 0;
+
+    &__mobile-nav {
+      display: none;
+    }
+  }
+}
+
+@media (max-width: 759px) {
+  .app-shell {
+    &__topbar {
+      gap: 0.8rem;
+      padding-block: 0.6rem;
+    }
+
+    &__desktop-nav {
+      display: none;
+    }
+
+    // GL-35: one compact row, the account is a round 44px button.
+    &__account {
+      gap: 0.5rem;
+    }
+
+    &__email {
+      display: none;
+    }
+  }
+}

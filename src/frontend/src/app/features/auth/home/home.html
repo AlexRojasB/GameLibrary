@@ -1,13 +1,77 @@
-<section class="home">
-  <h1>Welcome</h1>
+<section class="home page-stack">
+  <div class="page-hero">
+    <p class="eyebrow">Play Shelf</p>
+    <h1>Your game night starts here.</h1>
+    <p>Keep the collection clean, browse what is ready to play, and let the Random Picker choose when nobody wants to decide.</p>
+  </div>
 
   @switch (meState()) {
     @case ('ok') {
-      <p class="home__identity">Signed in as {{ email() }}</p>
-      <p class="home__user-id">User ID: {{ userId() }}</p>
-      <p><a routerLink="/platforms">Platforms</a></p>
-      <p><a routerLink="/video-games">Video games</a></p>
-      <p><a routerLink="/board-games">Board games</a></p>
+      <section class="home__playing surface-card" aria-labelledby="currently-playing-heading">
+        <h2 id="currently-playing-heading">Currently Playing</h2>
+        @if (playingState() === 'loading') {
+          <p role="status">Loading Currently Playing…</p>
+        } @else if (playingState() === 'error') {
+          <p role="alert">Unable to load Currently Playing.</p>
+          <button type="button" class="button button--secondary" (click)="loadCurrentlyPlaying()">Retry</button>
+        } @else {
+          <div class="home__slots">
+            @for (slot of activeSlots(); track slot.label) {
+              <article class="home__slot" [attr.aria-label]="'Currently Playing ' + slot.label">
+                <h3>{{ slot.label }}</h3>
+                @if (slot.item; as item) {
+                  <div class="home__selected">
+                    <app-cover-image [coverImageUrl]="item.coverImageUrl" [coverUploadId]="item.coverUploadId"
+                      [alt]="item.name + ' cover'" [name]="item.name" />
+                    <div class="home__selected-info">
+                      <p class="home__selected-name">{{ item.name }}</p>
+                      <button type="button" class="button button--secondary" (click)="logPlayTime(item)"
+                        [disabled]="logPendingGameId() !== null">Log Play Time</button>
+                    </div>
+                  </div>
+                } @else {
+                  <p>No {{ slot.label.toLowerCase() }} selected.</p>
+                  <a routerLink="/random-picker">Select a game from the Picker</a>
+                }
+              </article>
+            }
+          </div>
+        }
+        @if (logSuccess()) {
+          <p role="status">{{ logSuccess() }}</p>
+        }
+      </section>
+      <div class="home__actions" aria-label="Primary actions">
+        <a class="home-card home-card--pick" routerLink="/random-picker">
+          <span>Pick</span>
+          <h2>Choose the next game</h2>
+          <p>Use eligible owned games and session history to keep picks fresh.</p>
+        </a>
+        <a class="home-card" routerLink="/library">
+          <span>Library</span>
+          <h2>Browse the shelf</h2>
+          @if (counts(); as c) {
+            <strong class="home-card__count"><app-count-up [value]="c.games" /> {{ c.games === 1 ? 'game' : 'games' }}</strong>
+          }
+          <p>Search and filter the collection before deciding what fits tonight.</p>
+        </a>
+        <a class="home-card" routerLink="/manage">
+          <span>Manage</span>
+          <h2>Add or edit games</h2>
+          @if (counts(); as c) {
+            <strong class="home-card__count"><app-count-up [value]="c.videoGames" /> video · <app-count-up [value]="c.boardGames" /> board</strong>
+          }
+          <p>Maintain video games, board games, and platforms.</p>
+        </a>
+        <a class="home-card" routerLink="/play-log">
+          <span>Play Log</span>
+          <h2>Review recent plays</h2>
+          @if (counts(); as c) {
+            <strong class="home-card__count"><app-count-up [value]="c.plays" /> {{ c.plays === 1 ? 'play' : 'plays' }} logged</strong>
+          }
+          <p>See the games you manually logged after playing.</p>
+        </a>
+      </div>
     }
     @case ('expired') {
       <p class="home__expired">Session expired. Please sign in again.</p>
@@ -20,6 +84,5 @@
       <p>Loading…</p>
     }
   }
-
-  <button type="button" (click)="onLogout()" [disabled]="signingOut()">Log out</button>
 </section>
+<app-log-play-dialog #logPlayDialog (createSubmitted)="onLogPlayConfirmed($event)" (cancelled)="onLogCancelled()" />

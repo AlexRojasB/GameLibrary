@@ -1,0 +1,404 @@
+.random-picker__actions,
+.random-picker-card__title-row {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.random-picker__panel,
+.random-picker__stage {
+  padding: 1rem;
+}
+
+.random-picker__mode,
+.random-picker__filter-summary {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.random-picker__mode {
+  max-width: 24rem;
+  color: var(--color-muted);
+  font-weight: 800;
+}
+
+.random-picker__filter-summary {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  margin-top: 0.85rem;
+
+  p {
+    margin: 0;
+    color: var(--color-muted);
+    font-weight: 700;
+  }
+
+  div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+}
+
+.random-picker__controls {
+  display: none;
+  gap: 1rem;
+  margin-top: 1rem;
+
+  &.is-open {
+    display: grid;
+  }
+}
+
+.random-picker__controls label,
+.random-picker__controls fieldset {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.random-picker__controls select,
+.random-picker__controls input {
+  max-width: 24rem;
+}
+
+.random-picker__controls fieldset {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.random-picker__controls .random-picker__family-filter {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  color: var(--color-muted);
+  font-weight: 700;
+}
+
+.random-picker__stage {
+  display: grid;
+  gap: 1rem;
+  background:
+    radial-gradient(circle at top right, color-mix(in srgb, var(--color-accent) 16%, transparent), transparent 18rem),
+    var(--color-surface-raised);
+}
+
+.random-picker__actions {
+  justify-content: center;
+}
+
+.random-picker__pick {
+  min-width: min(100%, 18rem);
+  min-height: 3.35rem;
+  border-radius: 999px;
+  font-size: 1.08rem;
+}
+
+.random-picker__error {
+  color: var(--color-danger);
+}
+
+.random-picker__empty,
+.random-picker-card {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  padding: 1rem;
+}
+
+.random-picker__empty {
+  background: color-mix(in srgb, var(--color-surface) 72%, transparent);
+  text-align: center;
+
+  h2,
+  p {
+    margin: 0.25rem 0;
+  }
+
+  p {
+    color: var(--color-muted);
+  }
+}
+
+.random-picker-card {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  gap: 1rem;
+  background: var(--color-surface-raised);
+}
+
+.random-picker-card--current {
+  grid-template-columns: minmax(9rem, 12rem) 1fr;
+  grid-template-areas:
+    'cover title'
+    'cover actions'
+    'cover body';
+  grid-template-rows: auto auto 1fr;
+  align-items: start;
+  border-color: color-mix(in srgb, var(--color-accent) 32%, var(--color-line));
+  background:
+    radial-gradient(circle at top left, color-mix(in srgb, var(--color-accent) 13%, transparent), transparent 14rem),
+    var(--color-surface-raised);
+  box-shadow: var(--shadow-card);
+  // Clears the sticky top bar when the card is scrolled into view after Pick/Skip.
+  scroll-margin-top: 6.5rem;
+
+  > .random-picker-card__cover {
+    grid-area: cover;
+  }
+
+  > .random-picker-card__title-row {
+    grid-area: title;
+  }
+
+  > .random-picker-card__round-actions {
+    grid-area: actions;
+  }
+
+  > .random-picker-card__selection-error,
+  > .random-picker-card__body {
+    grid-column: 2;
+  }
+}
+
+.random-picker-card__cover,
+.random-picker-card__placeholder {
+  width: 8rem;
+  aspect-ratio: 2 / 3;
+  border-radius: 1rem;
+  object-fit: cover;
+}
+
+.random-picker-card--current :is(.random-picker-card__cover, .random-picker-card__placeholder) {
+  width: 100%;
+}
+
+.random-picker-card__placeholder {
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at top, color-mix(in srgb, var(--color-accent) 18%, transparent), transparent 7rem),
+    var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  font-weight: 900;
+}
+
+.random-picker-card__body p {
+  margin: 0.3rem 0;
+  color: var(--color-muted);
+}
+
+.random-picker-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.random-picker-card__notice,
+.random-picker-card__error {
+  font-weight: 800;
+}
+
+.random-picker-card__notice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--color-success) 30%, var(--color-line));
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--color-success) 9%, var(--color-surface-raised));
+  color: var(--color-success) !important;
+
+  &::before {
+    content: '✓';
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 50%;
+    background: var(--color-success);
+    color: var(--color-on-accent);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: picker-celebrate 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+
+    &::before { animation: picker-burst 0.7s ease-out 0.1s both; }
+  }
+}
+
+@keyframes picker-celebrate {
+  from { opacity: 0; transform: scale(0.92); }
+}
+
+@keyframes picker-burst {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-success) 45%, transparent); transform: scale(0.4); }
+  60% { transform: scale(1.15); }
+  100% { box-shadow: 0 0 0 0.9rem transparent; transform: scale(1); }
+}
+
+.random-picker-card__error {
+  color: var(--color-danger) !important;
+}
+
+.random-picker-card__title-row {
+  align-items: flex-start;
+
+  h2,
+  h3 {
+    margin: 0;
+  }
+
+  h3 {
+    font-size: 1rem;
+  }
+}
+
+.random-picker-card__round-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0;
+}
+
+.random-picker__skip,
+.random-picker__select {
+  min-width: 8.5rem;
+  min-height: 3rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.random-picker__start-over {
+  min-height: 2.75rem;
+}
+
+.random-picker-card__selection-error p {
+  margin: 0 0 0.5rem;
+}
+
+@media (max-width: 640px) {
+  .random-picker__panel {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    gap: 0.6rem;
+  }
+
+  .random-picker__mode {
+    max-width: none;
+  }
+
+  // Mode and the filter buttons share one row; the summary drops below.
+  .random-picker__filter-summary {
+    display: contents;
+
+    p {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      font-size: 0.9rem;
+    }
+
+    div {
+      grid-column: 2;
+      grid-row: 1;
+      flex-wrap: nowrap;
+    }
+  }
+
+  .random-picker__controls {
+    grid-column: 1 / -1;
+  }
+
+  .random-picker__actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .random-picker-card {
+    grid-template-columns: 1fr;
+  }
+
+  // Small cover beside the name so the name and both actions fit above the fold.
+  .random-picker-card--current {
+    grid-template-columns: 6.5rem 1fr;
+    grid-template-areas:
+      'cover title'
+      'actions actions'
+      'body body';
+    grid-template-rows: auto;
+    gap: 0.75rem;
+
+    > .random-picker-card__selection-error,
+    > .random-picker-card__body {
+      grid-column: 1 / -1;
+    }
+
+    .random-picker-card__title-row {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.4rem;
+
+      h2 {
+        font-size: 1.3rem;
+      }
+    }
+  }
+
+  .random-picker-card__round-actions {
+    .random-picker__skip,
+    .random-picker__select {
+      flex: 1 1 0;
+      min-width: 0;
+      padding-inline: 0.5rem;
+    }
+
+    .random-picker__start-over {
+      flex-basis: 100%;
+    }
+  }
+}
+
+// GL-36: the proposal settles in after the roulette; nothing moves under reduced motion.
+@media (prefers-reduced-motion: no-preference) {
+  .random-picker-card--current {
+    animation: random-picker-card-in 0.28s ease-out;
+  }
+
+  @keyframes random-picker-card-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem) scale(0.98);
+    }
+  }
+}
+
+.random-picker__empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .random-picker-card--current.is-skipping {
+    animation: picker-skip-flight 0.26s cubic-bezier(0.5, 0, 0.75, 0) forwards;
+    pointer-events: none;
+  }
+}
+
+@keyframes picker-skip-flight {
+  to { opacity: 0; transform: translateY(3rem) scale(0.55) rotate(-4deg); }
+}
+
+.random-picker__track {
+  display: block;
+  margin-bottom: 0.75rem;
+  scroll-margin-top: 6.5rem;
+}

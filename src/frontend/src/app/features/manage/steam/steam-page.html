@@ -1,0 +1,193 @@
+<section class="steam page-stack">
+  <div class="page-hero">
+    <p class="eyebrow">Steam</p>
+    <h1>Steam Library</h1>
+    <p>Sync with your linked Steam account to find games you bought that aren't in your library yet, then pick which ones to import.</p>
+  </div>
+
+  @if (callbackNotice()) {
+    <div class="steam-notice" [class.steam-notice--error]="callbackFailed()"
+      [class.steam-notice--info]="!callbackFailed()" role="status">{{ callbackNotice() }}</div>
+  }
+
+  @if (errorMessage()) {
+    <div class="steam-notice steam-notice--error">{{ errorMessage() }}</div>
+  }
+
+  @if (loadingStatus()) {
+    <p class="steam-loading">Loading Steam status…</p>
+  } @else if (!status()) {
+    <p class="steam-loading">Unable to load Steam status.</p>
+  } @else {
+    @if (!canLink()) {
+      <div class="steam-notice steam-notice--warning" role="status">
+      Steam linking is temporarily unavailable. Existing linked accounts are unchanged.
+      Unlinking an account will not allow you to link it again while linking is unavailable.
+      </div>
+    }
+
+    @if (canLink()) {
+      @if (linking.message()) {
+        <p class="steam-notice steam-notice--info" role="status">{{ linking.message() }}</p>
+      }
+      @if (linking.handle()) {
+        <section class="steam-card steam-review" aria-labelledby="steam-review-title" [attr.aria-busy]="linking.busy()">
+          <h2 id="steam-review-title">Review Steam link</h2>
+          <p>Game Library account: <strong>{{ accountLabel() }}</strong></p>
+          @if (linking.review()?.state === 'AwaitingConfirmation') {
+            <p>Verified SteamID64: <strong data-testid="verified-steam-id">{{ linking.review()!.steamId64 }}</strong></p>
+            <p>Check the complete SteamID. Verification does not mean this is the account you intended.
+              Nothing is linked until you confirm. Wrong account? Cancel and start again.</p>
+            <button class="button button--primary" (click)="linking.confirm()" [disabled]="linking.busy()">Confirm linking this Steam account</button>
+          } @else {
+            <p>{{ linking.busy() ? 'Checking Steam linking…' : 'No current confirmation is ready. Check linking status to review the durable result.' }}</p>
+          }
+          <div class="steam-card__actions">
+            <button class="button button--secondary" (click)="linking.refresh()" [disabled]="linking.busy()">Check linking status</button>
+            <button class="button button--secondary" (click)="linking.cancel()" [disabled]="linking.busy()">Cancel linking</button>
+          </div>
+        </section>
+      }
+    }
+
+    @if (!status()!.enabled) {
+      <div class="steam-notice steam-notice--info">Steam integration is not configured.</div>
+    } @else if (!status()!.importAvailable) {
+      <div class="steam-notice steam-notice--info">
+        Steam library import is unavailable because Steam Web API access is not configured.
+      </div>
+    }
+
+    @if (status()!.linked) {
+      <div class="steam-card">
+        <div class="steam-card__header">
+          <h2>Linked Steam Account</h2>
+          <span class="steam-card__steamid">SteamID64: {{ status()!.steamId64 }}</span>
+        </div>
+        @if (status()!.linkedAt) {
+          <p class="steam-card__linked-at">Linked on {{ status()!.linkedAt | date: 'mediumDate' }}</p>
+        }
+        <div class="steam-card__actions">
+          <button class="button button--primary" (click)="onPreview()" [disabled]="!status()!.importAvailable || previewing() || importing() || unlinking()">
+            {{ previewing() ? 'Syncing…' : 'Sync with Steam' }}
+          </button>
+          <button class="button button--danger" (click)="onUnlink()" [disabled]="unlinking() || importing() || previewing() || linking.busy()">
+            {{ unlinking() ? 'Unlinking…' : 'Unlink' }}
+          </button>
+        </div>
+      </div>
+    } @else {
+      <div class="steam-card">
+        <h2>No Steam Account Linked</h2>
+        @if (canLink()) {
+          <p>Starting a new link replaces any unfinished request for your account, including in another tab or browser.
+            Complete Steam verification in this tab, then return here for an explicit account review.</p>
+          <button class="button button--primary" (click)="onLink()" [disabled]="linking.busy()">{{ linking.handle() ? 'Start again with Steam' : 'Link Steam account' }}</button>
+        } @else {
+          <p>New Steam links are unavailable. You can continue managing your games manually.</p>
+        }
+      </div>
+    }
+
+    @if (previewState() === 'NoVisibleGames') {
+      <div class="steam-notice steam-notice--info">
+        {{ previewMessage() ?? 'Steam returned no visible games. Your Steam game details may be private, or this account may have no visible owned or played games.' }}
+        <p>If you expect games here, check Steam Privacy Settings → Game details. Linking does not make private game details visible to the API. No games were imported.</p>
+      </div>
+    }
+
+    @if (candidates().length > 0) {
+      <div class="steam-preview">
+        <div class="steam-preview__header">
+          <h2>New on Steam</h2>
+          <button
+            class="button button--secondary"
+            (click)="onToggleAll()"
+            [disabled]="importing() || previewing() || unlinking()"
+          >
+            {{ allSelectableSelected() ? 'Deselect all' : selectableCount() > maxImportGames ? 'Select up to 100' : 'Select all' }}
+          </button>
+        </div>
+        <p class="steam-sync-summary" role="status">
+          @if (newAtSyncCount() === 0) {
+            Your library is up to date with Steam. No new games found.
+          } @else {
+            {{ newAtSyncCount() }} {{ newAtSyncCount() === 1 ? 'game' : 'games' }} on Steam {{ newAtSyncCount() === 1 ? 'is' : 'are' }} not in your library yet.
+          }
+          @if (importedAtSync().size > 0) {
+            Playtime was updated for {{ importedAtSync().size }} {{ importedAtSync().size === 1 ? 'game' : 'games' }} already in your library.
+          }
+        </p>
+        @if (newDemoCount() > 0) {
+          <label class="steam-include-demos">
+            <input type="checkbox" [checked]="includeDemos()" (change)="onToggleIncludeDemos()" [disabled]="importing()" />
+            Include demos ({{ newDemoCount() }})
+          </label>
+          @if (!includeDemos()) {
+            <p class="steam-demos-hint">{{ newDemoCount() === 1 ? '1 demo is' : newDemoCount() + ' demos are' }} hidden. Demos are not imported unless you include them.</p>
+          }
+        }
+        @if (importedAtSync().size > 0) {
+          <label class="steam-show-imported">
+            <input type="checkbox" [checked]="showImported()" (change)="onToggleShowImported()" />
+            Show games already in my library ({{ importedAtSync().size }})
+          </label>
+        }
+        <p role="status">{{ selectedCount() }} selected. Select at most {{ maxImportGames }} games per import; review each batch before importing.</p>
+        <div class="steam-candidates">
+          @for (candidate of visibleCandidates(); track candidate.steamAppId) {
+            <label class="steam-candidate" [class.steam-candidate--imported]="candidate.alreadyImported">
+              <input
+                type="checkbox"
+                [checked]="selected().has(candidate.steamAppId)"
+                [disabled]="candidate.alreadyImported || importing() || previewing() || unlinking() || (!selected().has(candidate.steamAppId) && selectedCount() >= maxImportGames)"
+                (change)="onToggle(candidate.steamAppId)"
+              />
+              <span class="steam-candidate__info">
+                <span class="steam-candidate__name">{{ candidate.name }}</span>
+                <span class="steam-candidate__appid">AppID {{ candidate.steamAppId }}</span>
+                @if (candidate.isDemo) {
+                  <span class="steam-candidate__badge steam-candidate__badge--demo">Demo</span>
+                }
+                @if (candidate.alreadyImported) {
+                  <span class="steam-candidate__badge">Already imported</span>
+                }
+                <span class="steam-candidate__playtime">{{ playtimeText(candidate.playtimeForeverMinutes) }}</span>
+              </span>
+            </label>
+          }
+        </div>
+        <button
+          class="button button--primary"
+          (click)="onImport()"
+          [disabled]="importing() || previewing() || unlinking() || !hasSelectedSelectable()"
+        >
+          {{ importing() ? 'Importing…' : 'Import selected' }}
+        </button>
+      </div>
+    }
+
+    @if (importResult()) {
+      <div class="steam-import-result">
+        <h2>Import Summary</h2>
+        <ul>
+          @if (importResult()!.imported.length > 0) {
+            <li>Imported: {{ importResult()!.imported.length }}</li>
+          }
+          @if (importResult()!.alreadyImported.length > 0) {
+            <li>Already imported: {{ importResult()!.alreadyImported.length }}</li>
+          }
+          @if (importResult()!.unavailable.length > 0) {
+            <li>Unavailable: {{ importResult()!.unavailable.length }}</li>
+          }
+          @if (importResult()!.invalid.length > 0) {
+            <li>Invalid: {{ importResult()!.invalid.length }}</li>
+          }
+          @if ((importResult()!.excludedDemos?.length ?? 0) > 0) {
+            <li>Demos not imported: {{ importResult()!.excludedDemos!.length }}</li>
+          }
+        </ul>
+      </div>
+    }
+  }
+</section>

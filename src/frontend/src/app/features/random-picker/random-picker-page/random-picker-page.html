@@ -1,0 +1,250 @@
+<section class="random-picker page-stack">
+  <header class="random-picker__header page-hero">
+    <p class="eyebrow">Random Picker</p>
+    <h1>Let the shelf decide.</h1>
+    <p>Pick an owned game from your library without repeating shown results in this mode's current round.</p>
+  </header>
+
+  <section class="random-picker__panel surface-card" aria-label="Picker controls">
+    <label class="random-picker__mode">
+      <span>Mode</span>
+      <select [value]="mode()" (change)="onMode($any($event.target).value)">
+        @for (option of modes; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+
+    <div class="random-picker__filter-summary">
+      <p>{{ filterSummary() }}</p>
+      <div>
+        <button
+          type="button"
+          class="button button--ghost"
+          (click)="toggleFilters()"
+          [attr.aria-expanded]="filtersOpen()"
+          aria-controls="random-picker-filters"
+        >
+          {{ filtersOpen() ? 'Hide filters' : 'Filter this pick' }}
+        </button>
+        @if (hasActiveFilters()) {
+          <button type="button" class="button button--ghost" (click)="clearFilters()" [disabled]="!ready()">Clear filters</button>
+        }
+      </div>
+    </div>
+
+    <!-- Native input state belongs to one recovered mode, never the next round. -->
+    @for (roundMode of [mode()]; track roundMode) {
+    <form id="random-picker-filters" class="random-picker__controls" [class.is-open]="filtersOpen()" [attr.aria-hidden]="!filtersOpen()">
+      <fieldset [disabled]="!ready()" style="display: contents">
+      <label class="random-picker__family-filter">
+        <input type="checkbox" [checked]="filters().familyFriendlyOnly" (change)="onFamilyFriendlyOnly($any($event.target).checked)" />
+        Family friendly only
+      </label>
+
+    @if (mode() === 'All') {
+      <label>
+        Minimum rating
+        <select [value]="filters().ratingMin ?? ''" (change)="onRatingMin($any($event.target).value)">
+          <option value="">Any</option>
+          <option value="1">1+</option>
+          <option value="2">2+</option>
+          <option value="3">3+</option>
+          <option value="4">4+</option>
+          <option value="5">5+</option>
+        </select>
+      </label>
+      <label>
+        Player count
+        <input type="number" min="1" [value]="filters().playerCount ?? ''" (input)="onPlayerCount($any($event.target).value)" />
+      </label>
+    }
+
+    @if (mode() === 'VideoGames') {
+      <fieldset>
+        <legend>Video game filters</legend>
+        <label>
+          Player count
+          <input type="number" min="1" [value]="filters().playerCount ?? ''" (input)="onPlayerCount($any($event.target).value)" />
+        </label>
+        <label>
+          Platforms
+          <select multiple (change)="onPlatformIds($event)">
+            @for (platform of platforms(); track platform.id) {
+              <option [value]="platform.id" [selected]="filters().platformIds.includes(platform.id)">{{ platform.name }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          Genres
+          <select multiple (change)="onGenreIds($event)">
+            @for (genre of genres(); track genre.id) {
+              <option [value]="genre.id" [selected]="filters().genreIds.includes(genre.id)">{{ genre.name }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          Game status
+          <select multiple (change)="onGameStatuses($event)">
+            @for (status of gameStatuses; track status) {
+              <option [value]="status" [selected]="filters().gameStatuses.includes(status)">{{ status | gameStatusLabel }}</option>
+            }
+          </select>
+        </label>
+      </fieldset>
+    }
+
+    @if (mode() === 'BoardGames') {
+      <fieldset>
+        <legend>Board game filters</legend>
+        <label>
+          Player count
+          <input type="number" min="1" [value]="filters().playerCount ?? ''" (input)="onPlayerCount($any($event.target).value)" />
+        </label>
+        <label>
+          Available duration
+          <input type="number" min="1" [value]="filters().availableDuration ?? ''" (input)="onAvailableDuration($any($event.target).value)" />
+        </label>
+        <label>
+          Interaction type
+          <select multiple (change)="onInteractionTypes($event)">
+            @for (type of interactionTypes; track type) {
+              <option [value]="type" [selected]="filters().interactionTypes.includes(type)">{{ type }}</option>
+            }
+          </select>
+        </label>
+      </fieldset>
+    }
+
+      </fieldset>
+    </form>
+    }
+  </section>
+
+  <section class="random-picker__stage surface-card" aria-label="Picker result">
+    @if (!currentResult()) {
+      <div class="random-picker__actions">
+        <button type="button" class="random-picker__pick button button--primary" (click)="pick()" [disabled]="loading() || !ready()">
+          {{ loading() ? 'Picking...' : 'Pick a game' }}
+        </button>
+      </div>
+    }
+
+    @if (selectedName(); as selected) {
+      <p class="random-picker-card__notice" role="status">{{ selected }} selected for Currently Playing. Find it on Home.</p>
+    }
+
+    @if (loading()) {
+      <p class="random-picker__status">Picking...</p>
+    }
+
+    @if (error()) {
+      <p class="random-picker__error" role="alert">{{ error() }}</p>
+      <button type="button" class="button button--secondary" (click)="reloadRound()" [disabled]="loading()">Reload round</button>
+    }
+    @if (proposalUnavailable()) {
+      <p role="status">The saved proposal is no longer eligible. Pick another game; previous picks remain read-only.</p>
+    }
+
+    @if (currentResult() && (reel() || trackItems().length > 0)) {
+      <app-picker-reel class="random-picker__track" [items]="trackItems()" [spin]="reel()" (landed)="onReelLanded()" />
+    }
+
+    @if (currentState() === 'NO_CANDIDATES') {
+      <div class="random-picker__empty">
+        <h2>No owned games match</h2>
+        <p>No owned games match the current mode and filters. Modify or clear filters and try again.</p>
+        <div class="random-picker__empty-actions">
+          @if (hasActiveFilters()) {
+            <button type="button" class="button button--secondary" (click)="clearFilters()" [disabled]="!ready()">Clear all filters</button>
+          }
+          <a class="button button--ghost" routerLink="/library">Open Library</a>
+        </div>
+      </div>
+    } @else if (currentState() === 'ALL_ALREADY_SHOWN') {
+      <div class="random-picker__empty">
+        <h2>All matching games already shown</h2>
+        <p>Every owned game matching the current mode and filters has already appeared in this round.</p>
+        <button type="button" class="button button--secondary" (click)="resetShownHistory()">Start over</button>
+      </div>
+    } @else if (reel()) {
+      <!-- The round track above reveals the new game; the card follows once it lands. -->
+    } @else if (currentResult(); as result) {
+      <article class="random-picker-card random-picker-card--current" [class.is-skipping]="skipping()" aria-label="Current pick">
+      <app-cover-image class="random-picker-card__cover" imageClass="random-picker-card__cover"
+        [coverImageUrl]="result.coverImageUrl" [coverUploadId]="result.coverUploadId" [alt]="result.name + ' cover'" [name]="result.name" />
+      <div class="random-picker-card__title-row">
+        <h2>{{ result.name }}</h2>
+        <span class="game-type-chip">{{ result.gameType === 'VideoGame' ? 'Video game' : 'Board game' }}</span>
+      </div>
+      <!-- Skip stays the first control right under the name so it never moves between suggestions (GL-29).
+           Select Game sits beside it as the one primary action (GL-33). -->
+      <div class="random-picker-card__round-actions">
+        <button type="button" class="random-picker__skip button button--tonal" (click)="skip()"
+          [disabled]="loading() || selectionPending() || skipping()">
+          {{ loading() ? 'Picking...' : 'Skip' }}
+        </button>
+        <button type="button" class="random-picker__select button button--primary" (click)="selectGame(result)"
+          [disabled]="selectionPending() || loading()">
+          {{ selectionPending() ? 'Selecting...' : 'Select Game' }}
+        </button>
+        <button type="button" class="button button--outline random-picker__start-over" (click)="resetShownHistory()"
+          [disabled]="loading() || selectionPending()">Start over</button>
+      </div>
+      @if (selectionError()) {
+        <div class="random-picker-card__selection-error">
+          <p class="random-picker-card__error" role="alert">{{ selectionError() }}</p>
+          <button type="button" class="button button--secondary" (click)="reloadRound()">Reload round</button>
+        </div>
+      }
+      <div class="random-picker-card__body">
+        @if (result.isFamilyFriendly) {
+          <span class="game-type-chip family-friendly-chip">Family friendly</span>
+        }
+        @if (result.rating !== null) {
+          <p>Rating: {{ result.rating }}</p>
+        }
+        @if (result.gameType === 'VideoGame') {
+          @if (result.platformIds.length > 0) {
+            <p>Platforms: {{ platformNames(result) }}</p>
+          }
+          @if (result.genreIds.length > 0) {
+            <p>Genres: {{ genreNames(result) }}</p>
+          }
+          @if (result.gameStatus !== null) {
+            <p>Status: {{ result.gameStatus | gameStatusLabel }}</p>
+          }
+          @if (result.progressPercentage !== null) {
+            <p>Progress: {{ result.progressPercentage }}%</p>
+          }
+          @if (playerRange(result)) {
+            <p>{{ playerRange(result) }}</p>
+          }
+        } @else {
+          <p>{{ playerRange(result) }}</p>
+          @if (result.approximateDuration !== null) {
+            <p>{{ result.approximateDuration }} min</p>
+          }
+          @if (result.interactionType !== null) {
+            <p>{{ result.interactionType }}</p>
+          }
+        }
+        @if (result.notes !== null) {
+          <p>Notes: {{ result.notes }}</p>
+        }
+        <div class="random-picker-card__actions">
+          <button type="button" class="button button--ghost" (click)="edit(result)">Edit</button>
+        </div>
+      </div>
+      </article>
+    } @else {
+      <div class="random-picker__empty random-picker__empty--quiet">
+        <h2>Ready when you are.</h2>
+        <p>Set a mode, adjust filters if needed, then pick.</p>
+      </div>
+    }
+  </section>
+
+  <app-picker-insights [refresh]="insightsVersion()" [inProgress]="historyItems()" (editGame)="edit($event)" />
+
+</section>

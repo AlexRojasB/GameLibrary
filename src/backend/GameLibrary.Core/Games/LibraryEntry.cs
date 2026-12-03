@@ -1,4 +1,5 @@
 using GameLibrary.Core.Libraries;
+using GameLibrary.Core.PlayLog;
 using GameLibrary.Core.Platforms;
 
 namespace GameLibrary.Core.Games;
@@ -20,6 +21,8 @@ public class LibraryEntry
 
     public AcquisitionStatus AcquisitionStatus { get; set; }
 
+    public bool IsExcludedFromPicker { get; set; }
+
     public int? Rating { get; set; }
 
     public string? Notes { get; set; }
@@ -36,9 +39,15 @@ public class LibraryEntry
     /// </summary>
     public int? ProgressPercentage { get; set; }
 
+    public long? SteamAppId { get; set; }
+
+    public long? SteamPlaytimeMinutes { get; set; }
+
     public Library Library { get; set; } = null!;
 
     public Game Game { get; set; } = null!;
 
     public ICollection<GamePlatform> GamePlatforms { get; set; } = new List<GamePlatform>();
+
+    public ICollection<PlayLogEntry> PlayLogEntries { get; set; } = new List<PlayLogEntry>();
 }

@@ -1,0 +1,38 @@
+<section class="manage page-stack">
+  <div class="page-hero">
+    <p class="eyebrow">Manage</p>
+    <h1>Keep the shelf tidy.</h1>
+    <p>Add games, edit metadata, and maintain platforms without leaving the app flow.</p>
+  </div>
+
+  <div class="manage__grid">
+    <a class="manage-card" routerLink="/video-games">
+      <h2>Video game catalog</h2>
+      @if (counts(); as c) {
+        <strong class="manage-card__count"><app-count-up [value]="c.videoGames" /> {{ c.videoGames === 1 ? 'game' : 'games' }}</strong>
+      }
+      <p>Add owned, wishlist, or interested video games with platforms and progress.</p>
+    </a>
+
+    <a class="manage-card" routerLink="/board-games">
+      <h2>Board game catalog</h2>
+      @if (counts(); as c) {
+        <strong class="manage-card__count"><app-count-up [value]="c.boardGames" /> {{ c.boardGames === 1 ? 'game' : 'games' }}</strong>
+      }
+      <p>Track tabletop games with player ranges and interaction style.</p>
+    </a>
+
+    <a class="manage-card" routerLink="/platforms">
+      <h2>Platform shelf</h2>
+      @if (counts(); as c) {
+        <strong class="manage-card__count"><app-count-up [value]="c.platforms" /> {{ c.platforms === 1 ? 'platform' : 'platforms' }}</strong>
+      }
+      <p>Maintain the systems used by owned video games.</p>
+    </a>
+
+    <a class="manage-card" routerLink="/manage/steam">
+      <h2>Steam library</h2>
+      <p>Link your Steam account, import owned games and sync new purchases.</p>
+    </a>
+  </div>
+</section>

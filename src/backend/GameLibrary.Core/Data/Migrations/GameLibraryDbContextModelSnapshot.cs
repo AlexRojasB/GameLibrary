@@ -22,6 +22,109 @@ namespace GameLibrary.Core.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("GameLibrary.Core.CoverUploads.CoverUpload", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("ByteSize")
+                        .HasColumnType("integer")
+                        .HasColumnName("byte_size");
+
+                    b.Property<Guid?>("ClaimedGameId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("claimed_game_id");
+
+                    b.Property<DateTimeOffset?>("CleanupAfter")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cleanup_after");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("object_key");
+
+                    b.Property<DateTimeOffset?>("RetiredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("retired_at");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("state");
+
+                    b.Property<string>("StorageNamespace")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("storage_namespace");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LibraryId")
+                        .HasDatabaseName("ix_cover_uploads_library_id");
+
+                    b.HasIndex("CleanupAfter", "Id")
+                        .HasDatabaseName("ix_cover_uploads_due")
+                        .HasFilter("state <> 'Attached'");
+
+                    b.HasIndex("StorageNamespace", "ObjectKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cover_uploads_locator");
+
+                    b.ToTable("cover_uploads", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_cover_uploads_byte_size", "byte_size BETWEEN 1 AND 2097152");
+
+                            t.HasCheckConstraint("ck_cover_uploads_dates", "(cleanup_after IS NULL OR cleanup_after >= created_at) AND (retired_at IS NULL OR retired_at >= created_at)");
+
+                            t.HasCheckConstraint("ck_cover_uploads_locator", "char_length(storage_namespace) > 0 AND char_length(object_key) > 0");
+
+                            t.HasCheckConstraint("ck_cover_uploads_shape", "(state IN ('Uploading', 'Ready') AND cleanup_after IS NOT NULL AND retired_at IS NULL AND claimed_game_id IS NULL) OR (state = 'Attached' AND claimed_game_id IS NOT NULL AND cleanup_after IS NULL AND retired_at IS NULL) OR (state = 'DeletePending' AND cleanup_after IS NOT NULL AND retired_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_cover_uploads_state", "state IN ('Uploading', 'Ready', 'Attached', 'DeletePending')");
+                        });
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.CurrentlyPlaying.CurrentlyPlayingSlot", b =>
+                {
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<string>("GameType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("game_type");
+
+                    b.Property<Guid>("LibraryEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_entry_id");
+
+                    b.HasKey("LibraryId", "GameType")
+                        .HasName("pk_currently_playing");
+
+                    b.HasIndex("LibraryEntryId", "LibraryId")
+                        .HasDatabaseName("ix_currently_playing_library_entry_id_library_id");
+
+                    b.ToTable("currently_playing", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_currently_playing_game_type", "game_type IN ('VideoGame', 'BoardGame')");
+                        });
+                });
+
             modelBuilder.Entity("GameLibrary.Core.Games.Game", b =>
                 {
                     b.Property<Guid>("Id")
@@ -37,6 +140,10 @@ namespace GameLibrary.Core.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("cover_image_url");
 
+                    b.Property<Guid?>("CoverUploadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cover_upload_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -51,6 +158,12 @@ namespace GameLibrary.Core.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("interaction_type");
+
+                    b.Property<bool>("IsFamilyFriendly")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_family_friendly");
 
                     b.Property<int?>("MaximumPlayers")
                         .HasColumnType("integer")
@@ -68,13 +181,20 @@ namespace GameLibrary.Core.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CoverUploadId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_games_cover_upload_id")
+                        .HasFilter("cover_upload_id IS NOT NULL");
+
                     b.ToTable("games", null, t =>
                         {
                             t.HasCheckConstraint("ck_games_approximate_duration", "approximate_duration IS NULL OR approximate_duration > 0");
 
-                            t.HasCheckConstraint("ck_games_board_columns_video_null", "game_type = 'BoardGame' OR (minimum_players IS NULL AND maximum_players IS NULL AND approximate_duration IS NULL AND interaction_type IS NULL)");
+                            t.HasCheckConstraint("ck_games_board_columns_video_null", "game_type = 'BoardGame' OR (approximate_duration IS NULL AND interaction_type IS NULL)");
 
                             t.HasCheckConstraint("ck_games_board_players_required", "game_type = 'VideoGame' OR (minimum_players IS NOT NULL AND maximum_players IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_games_cover_exclusive", "cover_image_url IS NULL OR cover_upload_id IS NULL");
 
                             t.HasCheckConstraint("ck_games_game_type", "game_type IN ('VideoGame', 'BoardGame')");
 
@@ -83,6 +203,8 @@ namespace GameLibrary.Core.Data.Migrations
                             t.HasCheckConstraint("ck_games_maximum_players", "minimum_players IS NULL OR maximum_players IS NULL OR maximum_players >= minimum_players");
 
                             t.HasCheckConstraint("ck_games_minimum_players", "minimum_players IS NULL OR minimum_players >= 1");
+
+                            t.HasCheckConstraint("ck_games_video_players_both_or_neither", "game_type = 'BoardGame' OR ((minimum_players IS NULL AND maximum_players IS NULL) OR (minimum_players IS NOT NULL AND maximum_players IS NOT NULL))");
                         });
                 });
 
@@ -246,6 +368,12 @@ namespace GameLibrary.Core.Data.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("game_status");
 
+                    b.Property<bool>("IsExcludedFromPicker")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_excluded_from_picker");
+
                     b.Property<Guid>("LibraryId")
                         .HasColumnType("uuid")
                         .HasColumnName("library_id");
@@ -262,7 +390,18 @@ namespace GameLibrary.Core.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("rating");
 
+                    b.Property<long?>("SteamAppId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("steam_app_id");
+
+                    b.Property<long?>("SteamPlaytimeMinutes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("steam_playtime_minutes");
+
                     b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "LibraryId")
+                        .HasName("ak_library_entries_id_library_id");
 
                     b.HasIndex("GameId")
                         .IsUnique()
@@ -271,6 +410,11 @@ namespace GameLibrary.Core.Data.Migrations
                     b.HasIndex("LibraryId")
                         .HasDatabaseName("ix_library_entries_library_id");
 
+                    b.HasIndex("LibraryId", "SteamAppId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_library_entries_library_id_steam_app_id")
+                        .HasFilter("steam_app_id IS NOT NULL");
+
                     b.ToTable("library_entries", null, t =>
                         {
                             t.HasCheckConstraint("ck_library_entries_owned_status_progress", "acquisition_status = 'Owned' OR (game_status IS NULL AND progress_percentage IS NULL)");
@@ -278,6 +422,10 @@ namespace GameLibrary.Core.Data.Migrations
                             t.HasCheckConstraint("ck_library_entries_progress_percentage", "progress_percentage IS NULL OR (progress_percentage BETWEEN 0 AND 100)");
 
                             t.HasCheckConstraint("ck_library_entries_rating", "rating IS NULL OR (rating BETWEEN 1 AND 5)");
+
+                            t.HasCheckConstraint("ck_library_entries_steam_app_id", "steam_app_id IS NULL OR (steam_app_id BETWEEN 1 AND 4294967295)");
+
+                            t.HasCheckConstraint("ck_library_entries_steam_playtime_minutes", "steam_playtime_minutes IS NULL OR steam_playtime_minutes >= 0");
                         });
                 });
 
@@ -333,6 +481,415 @@ namespace GameLibrary.Core.Data.Migrations
                         .HasDatabaseName("ix_platforms_library_id_name_normalized");
 
                     b.ToTable("platforms", (string)null);
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.PlayLog.PlayLogEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int?>("DurationMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_minutes");
+
+                    b.Property<Guid>("LibraryEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_entry_id");
+
+                    b.Property<DateTimeOffset>("PlayedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("played_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_play_log_entries");
+
+                    b.HasIndex("LibraryEntryId")
+                        .HasDatabaseName("ix_play_log_entries_library_entry_id");
+
+                    b.ToTable("play_log_entries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_play_log_entries_duration_minutes_positive", "duration_minutes IS NULL OR duration_minutes > 0");
+                        });
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.RandomPicker.PickerHistoryRound", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<string>("FiltersJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("filters");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("outcome");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_picker_history_rounds");
+
+                    b.HasIndex("LibraryId", "Mode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_picker_history_rounds_open")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.HasIndex("LibraryId", "StartedAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_picker_history_rounds_library_started");
+
+                    b.ToTable("picker_history_rounds", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_picker_history_rounds_filters", "jsonb_typeof(filters) = 'object'");
+
+                            t.HasCheckConstraint("ck_picker_history_rounds_mode", "mode IN ('All', 'VideoGames', 'BoardGames')");
+
+                            t.HasCheckConstraint("ck_picker_history_rounds_outcome", "(ended_at IS NULL AND outcome IS NULL) OR (ended_at IS NOT NULL AND outcome IN ('Selected', 'StartedOver'))");
+                        });
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.RandomPicker.PickerRound", b =>
+                {
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<string>("Mode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("mode");
+
+                    b.Property<Guid?>("CurrentLibraryEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("current_library_entry_id");
+
+                    b.Property<string>("FiltersJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("filters");
+
+                    b.PrimitiveCollection<Guid[]>("HistoryLibraryEntryIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("history_library_entry_ids");
+
+                    b.Property<Guid?>("HistoryRoundId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("history_round_id");
+
+                    b.Property<string>("LastOperationHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("last_operation_hash");
+
+                    b.Property<Guid>("LastOperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("last_operation_id");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision");
+
+                    b.PrimitiveCollection<Guid[]>("ShownLibraryEntryIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("shown_library_entry_ids");
+
+                    b.Property<string>("State")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("state");
+
+                    b.HasKey("LibraryId", "Mode")
+                        .HasName("pk_picker_rounds");
+
+                    b.HasIndex("HistoryRoundId");
+
+                    b.ToTable("picker_rounds", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_picker_rounds_filters", "jsonb_typeof(filters) = 'object'");
+
+                            t.HasCheckConstraint("ck_picker_rounds_mode", "mode IN ('All', 'VideoGames', 'BoardGames')");
+
+                            t.HasCheckConstraint("ck_picker_rounds_operation", "last_operation_id <> '00000000-0000-0000-0000-000000000000'::uuid AND last_operation_hash ~ '^[a-f0-9]{64}$'");
+
+                            t.HasCheckConstraint("ck_picker_rounds_revision", "revision > 0");
+
+                            t.HasCheckConstraint("ck_picker_rounds_state", "state IS NULL OR state IN ('Success', 'NoCandidates', 'AllAlreadyShown')");
+                        });
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.RandomPicker.PickerSuggestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempt")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt");
+
+                    b.Property<string>("Disposition")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("disposition");
+
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("game_id");
+
+                    b.Property<string>("GameName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("game_name");
+
+                    b.Property<string>("GameType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("game_type");
+
+                    b.Property<Guid>("LibraryEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_entry_id");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<Guid>("RoundId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("round_id");
+
+                    b.Property<DateTimeOffset>("SuggestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("suggested_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_picker_suggestions");
+
+                    b.HasIndex("LibraryId", "LibraryEntryId")
+                        .HasDatabaseName("ix_picker_suggestions_library_entry");
+
+                    b.HasIndex("RoundId", "Attempt")
+                        .IsUnique()
+                        .HasDatabaseName("ux_picker_suggestions_round_attempt");
+
+                    b.HasIndex(new[] { "RoundId" }, "ux_picker_suggestions_one_pending")
+                        .IsUnique()
+                        .HasFilter("disposition = 'Pending'");
+
+                    b.HasIndex(new[] { "RoundId" }, "ux_picker_suggestions_one_selected")
+                        .IsUnique()
+                        .HasFilter("disposition = 'Selected'");
+
+                    b.ToTable("picker_suggestions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_picker_suggestions_attempt", "attempt >= 1");
+
+                            t.HasCheckConstraint("ck_picker_suggestions_disposition", "(disposition = 'Pending' AND resolved_at IS NULL) OR (disposition IN ('Skipped', 'Selected', 'Dismissed') AND resolved_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_picker_suggestions_game_type", "game_type IN ('VideoGame', 'BoardGame')");
+                        });
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.Steam.SteamAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<DateTimeOffset>("LinkedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("linked_at");
+
+                    b.Property<string>("SteamId64")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("steam_id64");
+
+                    b.HasKey("Id")
+                        .HasName("pk_steam_accounts");
+
+                    b.HasIndex("LibraryId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_steam_accounts_library_id");
+
+                    b.HasIndex("SteamId64")
+                        .IsUnique()
+                        .HasDatabaseName("ix_steam_accounts_steam_id64");
+
+                    b.ToTable("steam_accounts", (string)null);
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.Steam.SteamLinkRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AssertionAcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assertion_accepted_at");
+
+                    b.Property<byte[]>("BrowserBindingHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("browser_binding_hash");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("InitiatingUserId")
+                        .HasColumnType("text")
+                        .HasColumnName("initiating_user_id");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<Guid?>("LinkedAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("linked_account_id");
+
+                    b.Property<short>("ProtocolVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)1)
+                        .HasColumnName("protocol_version");
+
+                    b.Property<string>("StateHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("state_hash");
+
+                    b.Property<string>("VerifiedSteamId64")
+                        .HasColumnType("text")
+                        .HasColumnName("verified_steam_id64");
+
+                    b.HasKey("Id")
+                        .HasName("pk_steam_link_requests");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("ix_steam_link_requests_expires_at");
+
+                    b.HasIndex("LibraryId")
+                        .HasDatabaseName("ix_steam_link_requests_library_id");
+
+                    b.HasIndex("StateHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_steam_link_requests_state_hash");
+
+                    b.HasIndex(new[] { "LibraryId" }, "ix_steam_link_requests_v2_live_library")
+                        .IsUnique()
+                        .HasFilter("protocol_version = 2 AND cancelled_at IS NULL AND consumed_at IS NULL");
+
+                    b.ToTable("steam_link_requests", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_steam_link_requests_expires_at", "expires_at > created_at");
+
+                            t.HasCheckConstraint("ck_steam_link_requests_state_hash", "char_length(state_hash) = 64");
+
+                            t.HasCheckConstraint("ck_steam_link_requests_v2_binding", "protocol_version = 1 OR (\n    initiating_user_id IS NOT NULL AND char_length(btrim(initiating_user_id)) > 0\n    AND browser_binding_hash IS NOT NULL AND octet_length(browser_binding_hash) = 32\n    AND state_hash ~ '^[0-9a-f]{64}$')");
+
+                            t.HasCheckConstraint("ck_steam_link_requests_v2_dates", "protocol_version = 1 OR (\n    (cancelled_at IS NULL OR (consumed_at IS NULL AND cancelled_at >= created_at))\n    AND (assertion_accepted_at IS NULL OR\n         (assertion_accepted_at >= created_at AND assertion_accepted_at < expires_at))\n    AND (consumed_at IS NULL OR\n         (consumed_at >= assertion_accepted_at AND consumed_at < expires_at)))");
+
+                            t.HasCheckConstraint("ck_steam_link_requests_v2_identity", "protocol_version = 1 OR (\n    (verified_steam_id64 IS NULL AND assertion_accepted_at IS NULL) OR\n    (verified_steam_id64 IS NOT NULL AND assertion_accepted_at IS NOT NULL AND\n     CASE WHEN verified_steam_id64 ~ '^[1-9][0-9]{0,19}$'\n          THEN verified_steam_id64::numeric BETWEEN 1 AND 18446744073709551615\n          ELSE FALSE END))");
+
+                            t.HasCheckConstraint("ck_steam_link_requests_v2_phase", "protocol_version = 1 OR (\n    (consumed_at IS NULL AND linked_account_id IS NULL) OR\n    (consumed_at IS NOT NULL AND linked_account_id IS NOT NULL\n     AND verified_steam_id64 IS NOT NULL AND assertion_accepted_at IS NOT NULL))");
+
+                            t.HasCheckConstraint("ck_steam_link_requests_version", "protocol_version IN (1, 2)");
+                        });
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.CoverUploads.CoverUpload", b =>
+                {
+                    b.HasOne("GameLibrary.Core.Libraries.Library", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.CurrentlyPlaying.CurrentlyPlayingSlot", b =>
+                {
+                    b.HasOne("GameLibrary.Core.Libraries.Library", "Library")
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GameLibrary.Core.Games.LibraryEntry", "LibraryEntry")
+                        .WithMany()
+                        .HasForeignKey("LibraryEntryId", "LibraryId")
+                        .HasPrincipalKey("Id", "LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Library");
+
+                    b.Navigation("LibraryEntry");
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.Games.Game", b =>
+                {
+                    b.HasOne("GameLibrary.Core.CoverUploads.CoverUpload", null)
+                        .WithOne()
+                        .HasForeignKey("GameLibrary.Core.Games.Game", "CoverUploadId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("GameLibrary.Core.Games.GameGenre", b =>
@@ -403,6 +960,85 @@ namespace GameLibrary.Core.Data.Migrations
                     b.Navigation("Library");
                 });
 
+            modelBuilder.Entity("GameLibrary.Core.PlayLog.PlayLogEntry", b =>
+                {
+                    b.HasOne("GameLibrary.Core.Games.LibraryEntry", "LibraryEntry")
+                        .WithMany("PlayLogEntries")
+                        .HasForeignKey("LibraryEntryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_play_log_entries_library_entries_library_entry_id");
+
+                    b.Navigation("LibraryEntry");
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.RandomPicker.PickerHistoryRound", b =>
+                {
+                    b.HasOne("GameLibrary.Core.Libraries.Library", "Library")
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Library");
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.RandomPicker.PickerRound", b =>
+                {
+                    b.HasOne("GameLibrary.Core.RandomPicker.PickerHistoryRound", null)
+                        .WithMany()
+                        .HasForeignKey("HistoryRoundId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_picker_rounds_history_round");
+
+                    b.HasOne("GameLibrary.Core.Libraries.Library", "Library")
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Library");
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.RandomPicker.PickerSuggestion", b =>
+                {
+                    b.HasOne("GameLibrary.Core.Libraries.Library", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GameLibrary.Core.RandomPicker.PickerHistoryRound", "Round")
+                        .WithMany("Suggestions")
+                        .HasForeignKey("RoundId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Round");
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.Steam.SteamAccount", b =>
+                {
+                    b.HasOne("GameLibrary.Core.Libraries.Library", "Library")
+                        .WithOne("SteamAccount")
+                        .HasForeignKey("GameLibrary.Core.Steam.SteamAccount", "LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Library");
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.Steam.SteamLinkRequest", b =>
+                {
+                    b.HasOne("GameLibrary.Core.Libraries.Library", "Library")
+                        .WithMany("SteamLinkRequests")
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Library");
+                });
+
             modelBuilder.Entity("GameLibrary.Core.Games.Game", b =>
                 {
                     b.Navigation("GameGenres");
@@ -419,6 +1055,8 @@ namespace GameLibrary.Core.Data.Migrations
             modelBuilder.Entity("GameLibrary.Core.Games.LibraryEntry", b =>
                 {
                     b.Navigation("GamePlatforms");
+
+                    b.Navigation("PlayLogEntries");
                 });
 
             modelBuilder.Entity("GameLibrary.Core.Libraries.Library", b =>
@@ -426,6 +1064,15 @@ namespace GameLibrary.Core.Data.Migrations
                     b.Navigation("LibraryEntries");
 
                     b.Navigation("Platforms");
+
+                    b.Navigation("SteamAccount");
+
+                    b.Navigation("SteamLinkRequests");
+                });
+
+            modelBuilder.Entity("GameLibrary.Core.RandomPicker.PickerHistoryRound", b =>
+                {
+                    b.Navigation("Suggestions");
                 });
 #pragma warning restore 612, 618
         }

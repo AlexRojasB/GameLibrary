@@ -1,19 +1,150 @@
 .home {
-  max-width: 32rem;
-  margin: 0 auto;
-  padding: 2rem 1rem;
+  &__playing {
+    padding: 1.15rem;
+  }
 
-  &__identity,
-  &__user-id {
+  &__slots {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  &__slot {
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-card);
     overflow-wrap: anywhere;
+
+    h3 {
+      margin-top: 0;
+    }
+  }
+
+  // Cover on the left, title and Log Play Time on the right (GL-31).
+  &__selected {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+
+    app-cover-image {
+      display: block;
+      flex: 0 0 6rem;
+      width: 6rem;
+      aspect-ratio: 2 / 3;
+    }
+  }
+
+  &__selected-info {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  &__selected-name {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+
+
+  &__actions {
+    display: grid;
+    grid-template-columns: 1.25fr repeat(3, 1fr);
+    gap: 1rem;
   }
 
   &__expired,
   &__error {
-    color: #b3261e;
+    color: var(--color-danger);
+  }
+}
+
+.home-card {
+  // GL-37: shortcut cards start at the top and carry a chevron.
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.55rem;
+  padding: 1.15rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-card);
+  color: var(--color-ink);
+  text-decoration: none;
+
+  h2,
+  p {
+    margin: 0;
   }
 
-  button {
-    margin-top: 1rem;
+  p {
+    color: var(--color-muted);
+  }
+
+  span {
+    color: var(--color-accent-strong);
+    font-size: 0.78rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  &::after {
+    content: '›';
+    position: absolute;
+    top: 0.9rem;
+    right: 1rem;
+    color: var(--color-accent-strong);
+    font-size: 1.6rem;
+    line-height: 1;
+  }
+
+  // GL-37: live count under the title, visible on phones too.
+  &__count {
+    color: var(--color-ink);
+    font-size: 0.9rem;
+    font-weight: 800;
+  }
+
+  &--pick {
+    background:
+      radial-gradient(circle at top right, color-mix(in srgb, var(--color-accent) 20%, transparent), transparent 16rem),
+      var(--color-surface-raised);
+  }
+}
+
+@media (max-width: 820px) {
+  // Phones: four compact tiles, two per row, title only.
+  .home__actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .home__slots {
+    grid-template-columns: 1fr;
+  }
+
+  .home-card {
+    gap: 0.3rem;
+    padding: 0.9rem;
+
+    h2 {
+      font-size: 1.02rem;
+    }
+
+    p {
+      display: none;
+    }
+
+    &::after {
+      top: 0.7rem;
+      right: 0.8rem;
+    }
   }
 }

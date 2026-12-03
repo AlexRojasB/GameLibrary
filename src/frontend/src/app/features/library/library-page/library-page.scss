@@ -1,0 +1,230 @@
+.library {
+  &__filter-shell {
+    padding: 1rem;
+  }
+
+  &__quick-filters,
+  &__filter-summary,
+  &__filters {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  &__quick-filters {
+    grid-template-columns: minmax(0, 1.4fr) minmax(12rem, 0.6fr);
+  }
+
+  &__filter-summary {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    margin-top: 0.9rem;
+
+    p {
+      margin: 0;
+      color: var(--color-muted);
+      font-weight: 700;
+    }
+
+    div {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+  }
+
+  &__filters {
+    display: none;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    margin-top: 1rem;
+
+    &.is-open {
+      display: grid;
+    }
+  }
+
+  &__filters label,
+  &__filters fieldset,
+  &__quick-filters label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+    color: var(--color-muted);
+    font-weight: 700;
+  }
+
+  &__filters fieldset {
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+  }
+
+  &__checks {
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__filters .library__family-filter {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+  }
+}
+
+.library__cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  // Same card width as Manage, so covers render at the same size (GL-30).
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1rem;
+}
+
+.library-card {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-card);
+}
+
+.library-card__cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  background: var(--color-accent-soft);
+}
+
+.library-card__body {
+  padding: 0.75rem;
+}
+
+.library-card__title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.library-card__title-row h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.library-card__type {
+}
+
+.library-card p {
+  margin: 0.25rem 0;
+}
+
+// GL-34: details read as one wrapped line ("Owned · Rating: 4 · PC") instead of a line each.
+.library-card__meta {
+  color: var(--color-muted);
+  font-size: 0.92rem;
+  line-height: 1.45;
+
+  > span:not(:last-child)::after {
+    content: ' · ';
+  }
+}
+
+.library-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.library-card__notice {
+  color: var(--color-success);
+  font-weight: 800;
+}
+
+.library-card__error {
+  color: var(--color-danger);
+  font-weight: 800;
+}
+
+.library__error {
+  color: var(--color-danger);
+}
+
+.library__empty {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 1rem;
+}
+
+@media (max-width: 42rem) {
+  // Phones: a compact row per game (small cover beside the name), actions across the bottom.
+  .library__cards {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+
+  .library-card {
+    display: grid;
+    grid-template-columns: 4.5rem 1fr;
+    gap: 0 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .library-card__cover {
+    grid-row: 1 / span 3;
+    align-self: start;
+    border-radius: 0.6rem;
+    overflow: hidden;
+  }
+
+  .library-card__actions {
+    margin-top: 0.6rem;
+  }
+
+  .library-card__body {
+    display: contents;
+  }
+
+  .library-card__body > * {
+    grid-column: 2;
+  }
+
+  .library-card__title-row {
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+
+    h2 {
+      font-size: 1rem;
+    }
+  }
+
+  .library-card__actions,
+  .library-card__notice,
+  .library-card__error {
+    grid-column: 1 / -1 !important;
+  }
+
+  .library-card__actions {
+    gap: 0.4rem;
+
+    .button {
+      flex: 1 1 auto;
+      padding-inline: 0.6rem;
+    }
+  }
+
+  .library {
+    &__quick-filters,
+    &__filter-summary {
+      grid-template-columns: 1fr;
+    }
+
+    &__filter-summary div {
+      align-items: stretch;
+      flex-direction: column;
+    }
+  }
+}

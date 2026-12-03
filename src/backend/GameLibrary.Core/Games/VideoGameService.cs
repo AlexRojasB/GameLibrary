@@ -1,4 +1,5 @@
 using GameLibrary.Core.Data;
+using GameLibrary.Core.CoverUploads;
 using GameLibrary.Core.Libraries;
 using GameLibrary.Core.Platforms;
 using Microsoft.EntityFrameworkCore;
@@ -12,14 +13,17 @@ namespace GameLibrary.Core.Games;
 /// </summary>
 public sealed record VideoGameInput(
     string? Name,
-    string? CoverImageUrl,
+    CoverUpdate? CoverUpdate,
     string? AcquisitionStatus,
     IReadOnlyList<Guid>? PlatformIds,
     IReadOnlyList<Guid>? GenreIds,
     string? GameStatus,
     int? ProgressPercentage,
     int? Rating,
-    string? Notes);
+    string? Notes,
+    int? MinimumPlayers,
+    int? MaximumPlayers,
+    bool? IsFamilyFriendly = null);
 
 /// <summary>
 /// Read-model projection of a VideoGame (Game + its LibraryEntry + associations).
@@ -36,7 +40,13 @@ public sealed record VideoGameView(
     int? Rating,
     string? Notes,
     IReadOnlyList<Guid> PlatformIds,
-    IReadOnlyList<Guid> GenreIds);
+    IReadOnlyList<Guid> GenreIds,
+    int? MinimumPlayers,
+    int? MaximumPlayers,
+    bool IsFamilyFriendly,
+    Guid? CoverUploadId,
+    long? SteamAppId,
+    long? SteamPlaytimeMinutes);
 
 /// <summary>
 /// Authoritative backend enforcement layer for VideoGame operations. Ownership is
@@ -47,12 +57,12 @@ public sealed record VideoGameView(
 public class VideoGameService
 {
     private readonly GameLibraryDbContext _db;
-    private readonly LibraryService _libraries;
+    private readonly CoverUploadService _covers;
 
-    public VideoGameService(GameLibraryDbContext db, LibraryService libraries)
+    public VideoGameService(GameLibraryDbContext db, LibraryService libraries, CoverUploadService covers)
     {
         _db = db;
-        _libraries = libraries;
+        _covers = covers;
     }
 
     public async Task<IReadOnlyList<VideoGameView>> ListAsync(string userId, CancellationToken ct)
@@ -60,6 +70,7 @@ public class VideoGameService
         return await _db.Games
             .Where(g => g.GameType == GameType.VideoGame && g.LibraryEntry.Library.UserId == userId)
             .OrderBy(g => g.Name.ToLower())
+            .ThenBy(g => g.Name != g.Name.ToLower())
             .ThenBy(g => g.Name)
             .ThenBy(g => g.CreatedAt)
             .ThenBy(g => g.Id)
@@ -74,24 +85,32 @@ public class VideoGameService
                 g.LibraryEntry.Rating,
                 g.LibraryEntry.Notes,
                 g.LibraryEntry.GamePlatforms.Select(gp => gp.PlatformId).ToList(),
-                g.GameGenres.Select(gg => gg.GenreId).ToList()))
+                g.GameGenres.Select(gg => gg.GenreId).ToList(),
+                g.MinimumPlayers,
+                g.MaximumPlayers,
+                g.IsFamilyFriendly,
+                g.CoverUploadId,
+                g.LibraryEntry.SteamAppId,
+                g.LibraryEntry.SteamPlaytimeMinutes))
             .ToListAsync(ct);
     }
 
     public async Task<VideoGameView> CreateAsync(string userId, VideoGameInput input, CancellationToken ct)
     {
         var name = VideoGameRules.ValidateAndTrimName(input.Name);
-        var coverImageUrl = VideoGameRules.ValidateAndNormalizeCoverImageUrl(input.CoverImageUrl);
         var notes = VideoGameRules.ValidateAndNormalizeNotes(input.Notes);
         var acquisitionStatus = VideoGameRules.ParseAcquisitionStatus(input.AcquisitionStatus, isCreate: true);
         var gameStatus = VideoGameRules.ParseGameStatus(input.GameStatus);
         VideoGameRules.ValidateRating(input.Rating);
         VideoGameRules.ValidateProgressPercentage(input.ProgressPercentage);
+        var (minimumPlayers, maximumPlayers) = VideoGameRules.ValidateAndNormalizePlayerCounts(
+            input.MinimumPlayers, input.MaximumPlayers);
 
         var (normalizedStatus, normalizedProgress) =
             VideoGameRules.NormalizeStatusAndProgress(acquisitionStatus, gameStatus, input.ProgressPercentage);
 
-        var library = await _libraries.EnsureAsync(userId, ct);
+        await using var transaction = await _covers.BeginGameMutationAsync(userId, null, ct);
+        var library = await _db.Libraries.SingleAsync(l => l.UserId == userId, ct);
 
         var (platformIds, genreIds) = await ResolveReferencesAsync(userId, input.PlatformIds, input.GenreIds, ct);
         VideoGameRules.ValidatePlatformRequirement(acquisitionStatus, platformIds.Count);
@@ -102,7 +121,9 @@ public class VideoGameService
             Id = Guid.NewGuid(),
             GameType = GameType.VideoGame,
             Name = name,
-            CoverImageUrl = coverImageUrl,
+            IsFamilyFriendly = GameRules.NormalizeFamilyFriendly(input.IsFamilyFriendly),
+            MinimumPlayers = minimumPlayers,
+            MaximumPlayers = maximumPlayers,
             CreatedAt = now,
         };
 
@@ -130,20 +151,22 @@ public class VideoGameService
             entry.GamePlatforms.Add(new GamePlatform { LibraryEntryId = entry.Id, PlatformId = platformId });
         }
 
+        await _covers.ApplyAsync(library.Id, game, input.CoverUpdate, isCreate: true, ct);
         _db.Games.Add(game);
         await SaveOrMapReferenceFailuresAsync(ct);
+        await _covers.CommitAsync(transaction, userId, input.CoverUpdate?.UploadId, ct);
 
         return ToView(game, entry);
     }
 
     public async Task<VideoGameView> UpdateAsync(string userId, Guid gameId, VideoGameInput input, CancellationToken ct)
     {
+        await using var transaction = await _covers.BeginGameMutationAsync(userId, gameId, ct);
         var game = await LoadOwnedAsync(userId, gameId, ct);
         var entry = game.LibraryEntry;
         var persistedStatus = entry.AcquisitionStatus;
 
         var name = VideoGameRules.ValidateAndTrimName(input.Name);
-        var coverImageUrl = VideoGameRules.ValidateAndNormalizeCoverImageUrl(input.CoverImageUrl);
         var targetStatus = VideoGameRules.ParseAcquisitionStatus(input.AcquisitionStatus, isCreate: false);
 
         var isTransition = VideoGameRules.IsOwnedToNonOwnedTransition(persistedStatus, targetStatus);
@@ -154,6 +177,8 @@ public class VideoGameService
         string? notes;
         GameStatus? gameStatus;
         int? progress;
+        int? minimumPlayers;
+        int? maximumPlayers;
 
         if (isTransition)
         {
@@ -163,6 +188,8 @@ public class VideoGameService
             notes = entry.Notes;
             gameStatus = null;
             progress = null;
+            (minimumPlayers, maximumPlayers) = VideoGameRules.ValidateAndNormalizePlayerCounts(
+                input.MinimumPlayers, input.MaximumPlayers);
         }
         else
         {
@@ -172,6 +199,13 @@ public class VideoGameService
             gameStatus = VideoGameRules.ParseGameStatus(input.GameStatus);
             progress = input.ProgressPercentage;
             VideoGameRules.ValidateProgressPercentage(progress);
+            progress = VideoGameRules.PreserveProgressWhenLeavingCompleted(
+                entry.GameStatus,
+                entry.ProgressPercentage,
+                gameStatus,
+                progress);
+            (minimumPlayers, maximumPlayers) = VideoGameRules.ValidateAndNormalizePlayerCounts(
+                input.MinimumPlayers, input.MaximumPlayers);
 
             (platformIds, genreIds) = await ResolveReferencesAsync(userId, input.PlatformIds, input.GenreIds, ct);
             VideoGameRules.ValidatePlatformRequirement(targetStatus, platformIds.Count);
@@ -180,8 +214,11 @@ public class VideoGameService
         var (normalizedStatus, normalizedProgress) =
             VideoGameRules.NormalizeStatusAndProgress(targetStatus, gameStatus, progress);
 
+        await _covers.ApplyAsync(entry.LibraryId, game, input.CoverUpdate, isCreate: false, ct);
         game.Name = name;
-        game.CoverImageUrl = coverImageUrl;
+        game.IsFamilyFriendly = GameRules.NormalizeFamilyFriendly(input.IsFamilyFriendly);
+        game.MinimumPlayers = minimumPlayers;
+        game.MaximumPlayers = maximumPlayers;
 
         entry.AcquisitionStatus = targetStatus;
         entry.Rating = rating;
@@ -208,15 +245,17 @@ public class VideoGameService
 
         await SaveOrMapReferenceFailuresAsync(ct);
 
+        await _covers.CommitAsync(transaction, userId, input.CoverUpdate?.UploadId, ct);
+
         return ToView(game, entry);
     }
 
     public async Task DeleteAsync(string userId, Guid gameId, CancellationToken ct)
     {
+        await using var transaction = await _covers.BeginGameMutationAsync(userId, gameId, ct);
         var game = await LoadOwnedAsync(userId, gameId, ct);
         var entry = game.LibraryEntry;
-
-        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+        await _covers.RetireForDeletionAsync(game, ct);
 
         _db.LibraryEntries.Remove(entry);
         await _db.SaveChangesAsync(ct);
@@ -224,7 +263,7 @@ public class VideoGameService
         _db.Games.Remove(game);
         await _db.SaveChangesAsync(ct);
 
-        await transaction.CommitAsync(ct);
+        await _covers.CommitAsync(transaction, userId, game.CoverUploadId, ct);
     }
 
     /// <summary>
@@ -241,6 +280,7 @@ public class VideoGameService
             .Include(g => g.LibraryEntry)
                 .ThenInclude(le => le.GamePlatforms)
             .Include(g => g.GameGenres)
+            .AsSplitQuery()
             .SingleOrDefaultAsync(ct);
 
         return game ?? throw new VideoGameNotFoundException();
@@ -334,7 +374,13 @@ public class VideoGameService
         entry.Rating,
         entry.Notes,
         entry.GamePlatforms.Select(gp => gp.PlatformId).ToList(),
-        game.GameGenres.Select(gg => gg.GenreId).ToList());
+        game.GameGenres.Select(gg => gg.GenreId).ToList(),
+        game.MinimumPlayers,
+        game.MaximumPlayers,
+        game.IsFamilyFriendly,
+        game.CoverUploadId,
+        entry.SteamAppId,
+        entry.SteamPlaytimeMinutes);
 
     /// <summary>
     /// Saves the current changes. A concurrent delete of a referenced Platform (or

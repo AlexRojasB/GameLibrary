@@ -135,6 +135,58 @@ public class VideoGameEndpointTests : IClassFixture<VideoGameTestFactory>, IAsyn
     }
 
     [Fact]
+    public async Task Create_WithOptionalPlayerCounts_PersistsAndLists()
+    {
+        var client = ClientFor(NewSub());
+        var platform = await PostPlatform(client, "Steam");
+
+        var created = await PostVideoGame(
+            client,
+            CreateBody("Game", acquisitionStatus: "Owned", platformIds: [platform.Id], minimumPlayers: 1, maximumPlayers: 2));
+
+        Assert.Equal(1, created.MinimumPlayers);
+        Assert.Equal(2, created.MaximumPlayers);
+
+        var list = await client.GetFromJsonAsync<VideoGameResponse[]>("/video-games");
+        Assert.Equal(1, list![0].MinimumPlayers);
+        Assert.Equal(2, list[0].MaximumPlayers);
+    }
+
+    [Theory]
+    [InlineData(1, null)]
+    [InlineData(null, 2)]
+    [InlineData(0, 2)]
+    [InlineData(3, 2)]
+    public async Task Create_InvalidPlayerCounts_Returns400(int? minimumPlayers, int? maximumPlayers)
+    {
+        var client = ClientFor(NewSub());
+        var platform = await PostPlatform(client, "Steam");
+
+        var response = await client.PostAsJsonAsync(
+            "/video-games",
+            CreateBody("Game", acquisitionStatus: "Owned", platformIds: [platform.Id], minimumPlayers: minimumPlayers, maximumPlayers: maximumPlayers));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(40)]
+    [InlineData(100)]
+    public async Task Create_Completed_NormalizesProgressTo100(int? progressPercentage)
+    {
+        var client = ClientFor(NewSub());
+        var platform = await PostPlatform(client, "Steam");
+
+        var created = await PostVideoGame(
+            client,
+            CreateBody("Game", acquisitionStatus: "Owned", platformIds: [platform.Id], gameStatus: "Completed", progressPercentage: progressPercentage));
+
+        Assert.Equal("Completed", created.GameStatus);
+        Assert.Equal(100, created.ProgressPercentage);
+    }
+
+    [Fact]
     public async Task FirstCreate_CreatesExactlyOneLibraryRow_SecondReusesIt()
     {
         var sub = NewSub();
@@ -780,7 +832,12 @@ public class VideoGameEndpointTests : IClassFixture<VideoGameTestFactory>, IAsyn
 
         var response = await client.PutAsJsonAsync(
             $"/video-games/{game.Id}",
-            CreateBody("  New Name  ", acquisitionStatus: "Owned", platformIds: [platform.Id], genreIds: [actionGenre.Id], rating: 5, notes: "n", coverImageUrl: "https://example.com/x.jpg"));
+            CreateBody("  New Name  ", acquisitionStatus: "Owned", platformIds: [platform.Id], genreIds: [actionGenre.Id], rating: 5, notes: "n", coverUpdate: new
+            {
+                intent = "external",
+                url = "https://example.com/x.jpg",
+                expectedCover = new { coverImageUrl = game.CoverImageUrl, coverUploadId = game.CoverUploadId },
+            }));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<VideoGameResponse>();
@@ -792,6 +849,28 @@ public class VideoGameEndpointTests : IClassFixture<VideoGameTestFactory>, IAsyn
 
         var list = await client.GetFromJsonAsync<VideoGameResponse[]>("/video-games");
         Assert.Equal("New Name", list![0].Name);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(40)]
+    [InlineData(100)]
+    public async Task Update_LeavingCompleted_DoesNotLowerProgress(int? submittedProgress)
+    {
+        var client = ClientFor(NewSub());
+        var platform = await PostPlatform(client, "Steam");
+        var game = await PostVideoGame(
+            client,
+            CreateBody("Game", acquisitionStatus: "Owned", platformIds: [platform.Id], gameStatus: "Completed", progressPercentage: null));
+
+        var response = await client.PutAsJsonAsync(
+            $"/video-games/{game.Id}",
+            CreateBody("Game", acquisitionStatus: "Owned", platformIds: [platform.Id], gameStatus: "Playing", progressPercentage: submittedProgress));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<VideoGameResponse>();
+        Assert.Equal("Playing", body!.GameStatus);
+        Assert.Equal(100, body.ProgressPercentage);
     }
 
     [Fact]
@@ -885,18 +964,42 @@ public class VideoGameEndpointTests : IClassFixture<VideoGameTestFactory>, IAsyn
         }
     }
 
-    [Fact]
-    public async Task Platform_ReferencedByVideoGame_DeleteReturns409_AfterVideoGameDelete204()
+    [Theory]
+    [InlineData("Owned")]
+    [InlineData("Wishlist")]
+    [InlineData("Interested")]
+    public async Task Platform_ReferencedByVideoGame_RestrictViolationMapsTo409_ThenDelete204(string acquisitionStatus)
     {
         var client = ClientFor(NewSub());
         var platform = await PostPlatform(client, "Steam");
-        var game = await PostVideoGame(client, CreateBody("Game", acquisitionStatus: "Owned", platformIds: [platform.Id]));
+        var game = await PostVideoGame(client, CreateBody("Game", acquisitionStatus: acquisitionStatus, platformIds: [platform.Id]));
+
+        // PostgreSQL 17's FK RESTRICT trigger reports foreign_key_violation (23503).
+        // Exercise the actual relational backstop before checking its HTTP mapping.
+        await using (var db = CreateDbContext())
+        {
+            db.Platforms.Remove(await db.Platforms.SingleAsync(p => p.Id == platform.Id));
+            var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+            var postgres = Assert.IsType<Npgsql.PostgresException>(error.InnerException);
+            Assert.Equal(Npgsql.PostgresErrorCodes.ForeignKeyViolation, postgres.SqlState);
+            Assert.Equal("FK_game_platforms_platforms_platform_id", postgres.ConstraintName);
+        }
+
+        var otherUser = ClientFor(NewSub());
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await otherUser.DeleteAsync($"/platforms/{platform.Id}")).StatusCode);
 
         var blocked = await client.DeleteAsync($"/platforms/{platform.Id}");
         Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
         var problem = await blocked.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Platform in use", problem.GetProperty("title").GetString());
         Assert.Equal("This platform is in use and cannot be deleted.", problem.GetProperty("detail").GetString());
+
+        await using (var db = CreateDbContext())
+        {
+            Assert.True(await db.Platforms.AnyAsync(p => p.Id == platform.Id));
+            Assert.True(await db.GamePlatforms.AnyAsync(p => p.PlatformId == platform.Id));
+        }
 
         await client.DeleteAsync($"/video-games/{game.Id}");
 
@@ -1066,23 +1169,35 @@ public class VideoGameEndpointTests : IClassFixture<VideoGameTestFactory>, IAsyn
         int? progressPercentage = null,
         int? rating = null,
         string? notes = null,
-        string? coverImageUrl = null) => new
+        object? coverUpdate = null,
+        int? minimumPlayers = null,
+        int? maximumPlayers = null)
+    {
+        var body = new Dictionary<string, object?>
         {
-            name,
-            coverImageUrl,
-            acquisitionStatus,
-            platformIds,
-            genreIds,
-            gameStatus,
-            progressPercentage,
-            rating,
-            notes,
+            ["name"] = name,
+            ["acquisitionStatus"] = acquisitionStatus,
+            ["platformIds"] = platformIds,
+            ["genreIds"] = genreIds,
+            ["gameStatus"] = gameStatus,
+            ["progressPercentage"] = progressPercentage,
+            ["rating"] = rating,
+            ["notes"] = notes,
+            ["minimumPlayers"] = minimumPlayers,
+            ["maximumPlayers"] = maximumPlayers,
         };
+        if (coverUpdate is not null)
+        {
+            body["coverUpdate"] = coverUpdate;
+        }
+        return body;
+    }
 
     private sealed record VideoGameResponse(
         Guid Id,
         string Name,
         string? CoverImageUrl,
+        Guid? CoverUploadId,
         string AcquisitionStatus,
         IReadOnlyList<Guid> PlatformIds,
         IReadOnlyList<Guid> GenreIds,
@@ -1090,7 +1205,9 @@ public class VideoGameEndpointTests : IClassFixture<VideoGameTestFactory>, IAsyn
         int? ProgressPercentage,
         int? Rating,
         string? Notes,
-        DateTimeOffset CreatedAt);
+        DateTimeOffset CreatedAt,
+        int? MinimumPlayers,
+        int? MaximumPlayers);
 
     private sealed record GenreResponse(Guid Id, string Name);
 

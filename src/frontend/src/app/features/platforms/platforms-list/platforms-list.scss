@@ -20,13 +20,17 @@
     justify-content: space-between;
     gap: 0.5rem;
     padding: 0.5rem 0;
+
+    > span {
+      flex: 1;
+    }
   }
 
   &__error {
-    color: #b3261e;
+    color: var(--color-danger);
   }
 
   &__notice {
-    color: #1f6e2a;
+    color: var(--color-success);
   }
 }
