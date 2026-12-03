@@ -90,3 +90,31 @@ export interface PickerHistoryPage {
   rounds: PickerHistoryRound[];
   nextCursor: string | null;
 }
+
+// Spec 035 (GL-22): read-only Picker statistics.
+export interface PickerGameStat extends CoverReference {
+  libraryEntryId: string;
+  gameId: string;
+  gameType: RandomPickerGameType;
+  name: string;
+  removed: boolean;
+  suggested: number;
+  skipped: number;
+  selected: number;
+}
+
+export interface PickerStats {
+  rounds: number;
+  decidedRounds: number;
+  startedOverRounds: number;
+  openRounds: number;
+  suggestions: number;
+  skips: number;
+  selections: number;
+  skipRate: number | null;
+  averageAttemptsPerDecision: number | null;
+  firstPickRate: number | null;
+  mostSuggested: PickerGameStat[];
+  mostSkipped: PickerGameStat[];
+  mostSelected: PickerGameStat[];
+}

@@ -16,10 +16,12 @@ public class RandomPickerController : ControllerBase
     private readonly RandomPickerService _randomPicker;
     private readonly PickerRoundService _rounds;
     private readonly CurrentlyPlayingService _currentlyPlaying;
+    private readonly PickerStatsService _stats;
 
     public RandomPickerController(RandomPickerService randomPicker, PickerRoundService rounds,
-        CurrentlyPlayingService currentlyPlaying)
+        CurrentlyPlayingService currentlyPlaying, PickerStatsService stats)
     {
+        _stats = stats;
         _randomPicker = randomPicker;
         _rounds = rounds;
         _currentlyPlaying = currentlyPlaying;
@@ -92,6 +94,19 @@ public class RandomPickerController : ControllerBase
                 r.Suggestions.Select(x => new PickerHistorySuggestionResponse(x.Attempt, x.LibraryEntryId, x.GameId,
                     x.GameType.ToString(), x.Name, x.CoverImageUrl, x.CoverUploadId, x.Removed,
                     x.SuggestedAt, x.ResolvedAt, x.Disposition.ToString())).ToArray())).ToArray(), page.NextCursor));
+        });
+
+    [HttpGet("stats")]
+    public Task<IActionResult> Stats(CancellationToken ct) =>
+        Guarded(async user =>
+        {
+            var s = await _stats.GetAsync(user, ct);
+            static PickerGameStatResponse[] Map(IReadOnlyList<PickerGameStatView> games) => games.Select(g =>
+                new PickerGameStatResponse(g.LibraryEntryId, g.GameId, g.GameType.ToString(), g.Name, g.CoverImageUrl,
+                    g.CoverUploadId, g.Removed, g.Suggested, g.Skipped, g.Selected)).ToArray();
+            return Ok(new PickerStatsResponse(s.Rounds, s.DecidedRounds, s.StartedOverRounds, s.OpenRounds,
+                s.Suggestions, s.Skips, s.Selections, s.SkipRate, s.AverageAttemptsPerDecision, s.FirstPickRate,
+                Map(s.MostSuggested), Map(s.MostSkipped), Map(s.MostSelected)));
         });
 
     private Task<IActionResult> RoundAction(Func<string, Task<PickerRoundView>> action) =>

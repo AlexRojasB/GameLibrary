@@ -3,7 +3,10 @@
     <p class="eyebrow">Random Picker</p>
     <h1>Picker history</h1>
     <p>Every round you started, what was suggested, what you skipped and what you finally picked.</p>
-    <a class="button button--ghost" routerLink="/random-picker">Back to Picker</a>
+    <div class="picker-history__links">
+      <a class="button button--ghost" routerLink="/random-picker">Back to Picker</a>
+      <a class="button button--ghost" routerLink="/random-picker/stats">Stats</a>
+    </div>
   </header>
 
   @if (error()) {

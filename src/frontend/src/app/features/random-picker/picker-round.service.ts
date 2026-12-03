@@ -6,7 +6,7 @@ import { Observable, ReplaySubject, Subscription, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth/auth.service';
 import {
-  PickerHistoryPage, PickerRound, PickerSelectResponse, RandomPickerFilters, RandomPickerMode, RandomPickerPickResponse,
+  PickerHistoryPage, PickerRound, PickerSelectResponse, PickerStats, RandomPickerFilters, RandomPickerMode, RandomPickerPickResponse,
 } from './random-picker';
 
 interface Work {
@@ -76,6 +76,10 @@ export class PickerRoundService {
   history(cursor: string | null): Observable<PickerHistoryPage> {
     const query = cursor === null ? '' : `?cursor=${encodeURIComponent(cursor)}`;
     return this.http.get<PickerHistoryPage>(`${this.base}/history${query}`);
+  }
+
+  stats(): Observable<PickerStats> {
+    return this.http.get<PickerStats>(`${this.base}/stats`);
   }
 
   reset(mode: RandomPickerMode): Observable<PickerRound> {
