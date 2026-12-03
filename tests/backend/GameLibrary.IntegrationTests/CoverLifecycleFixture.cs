@@ -156,4 +156,6 @@ public sealed class CoverLifecycleSteam : ISteamClient
     public Task<bool?> SteamArtExistsAsync(string steamArtUrl, CancellationToken ct) => Task.FromResult<bool?>(true);
     public Task<IReadOnlyList<SteamStoreGenre>?> GetStoreGenresAsync(uint appId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<SteamStoreGenre>?>([]);
+    public Task<IReadOnlyDictionary<uint, SteamStoreAppType>> GetStoreAppTypesAsync(IReadOnlyList<uint> appIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<uint, SteamStoreAppType>>(new Dictionary<uint, SteamStoreAppType>());
 }

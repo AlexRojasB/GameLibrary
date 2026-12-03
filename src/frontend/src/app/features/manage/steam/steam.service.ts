@@ -20,6 +20,8 @@ export interface SteamPreviewCandidate {
   name: string;
   playtimeForeverMinutes: number | null;
   alreadyImported: boolean;
+  /** Steam demo (store metadata, or the name when Steam did not say). Spec 034. */
+  isDemo?: boolean;
 }
 
 export interface SteamLinkCreated {
@@ -50,6 +52,8 @@ export interface SteamImportResponse {
   alreadyImported: number[];
   unavailable: number[];
   invalid: number[];
+  /** Selected demos that were not imported because includeDemos was false. Spec 034. */
+  excludedDemos?: number[];
 }
 
 export interface SteamImportedGame {
@@ -90,7 +94,7 @@ export class SteamService {
     return this.http.post<SteamLibraryPreviewResponse>(`${environment.apiBaseUrl}/steam/library/preview`, {});
   }
 
-  import(steamAppIds: number[]): Observable<SteamImportResponse> {
-    return this.http.post<SteamImportResponse>(`${environment.apiBaseUrl}/steam/library/import`, { steamAppIds });
+  import(steamAppIds: number[], includeDemos = false): Observable<SteamImportResponse> {
+    return this.http.post<SteamImportResponse>(`${environment.apiBaseUrl}/steam/library/import`, { steamAppIds, includeDemos });
   }
 }

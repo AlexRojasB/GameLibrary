@@ -9,7 +9,7 @@ public sealed record SteamOwnedGame(
 
 public sealed record SteamOwnedGamesQuery(string SteamId64, IReadOnlyList<uint>? AppIdsFilter);
 
-public sealed record SteamPreviewCandidate(uint SteamAppId, string Name, int? PlaytimeForeverMinutes, bool AlreadyImported);
+public sealed record SteamPreviewCandidate(uint SteamAppId, string Name, int? PlaytimeForeverMinutes, bool AlreadyImported, bool IsDemo = false);
 
 public sealed record SteamLibraryPreview(string State, IReadOnlyList<SteamPreviewCandidate> Candidates, string? Message);
 
@@ -19,7 +19,8 @@ public sealed record SteamImportResult(
     IReadOnlyList<SteamImportedGame> Imported,
     IReadOnlyList<uint> AlreadyImported,
     IReadOnlyList<uint> Unavailable,
-    IReadOnlyList<uint> Invalid);
+    IReadOnlyList<uint> Invalid,
+    IReadOnlyList<uint> ExcludedDemos);
 
 public sealed record SteamAccountView(bool Linked, string? SteamId64, DateTimeOffset? LinkedAt);
 

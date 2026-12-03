@@ -71,7 +71,7 @@ describe('SteamService', () => {
     service.import([570, 730]).subscribe();
     const req = httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/import`);
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ steamAppIds: [570, 730] });
+    expect(req.request.body).toEqual({ steamAppIds: [570, 730], includeDemos: false });
     req.flush({ imported: [], alreadyImported: [], unavailable: [], invalid: [] });
   });
 

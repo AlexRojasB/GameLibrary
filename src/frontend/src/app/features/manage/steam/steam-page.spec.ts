@@ -441,7 +441,7 @@ describe('SteamPage', () => {
     fixture.detectChanges();
 
     const importReq = httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/import`);
-    expect(importReq.request.body).toEqual({ steamAppIds: [570, 730] });
+    expect(importReq.request.body).toEqual({ steamAppIds: [570, 730], includeDemos: false });
     importReq.flush({
       imported: [
         { steamAppId: 570, videoGameId: '11111111-1111-1111-1111-111111111111', name: 'Dota 2' },
@@ -499,7 +499,7 @@ describe('SteamPage', () => {
     expect(checkboxesAll().map((cb) => cb.checked)).toEqual([false, false, true, true]);
     importButton().click();
     const retry = httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/import`);
-    expect(retry.request.body).toEqual({ steamAppIds: [10, 20] });
+    expect(retry.request.body).toEqual({ steamAppIds: [10, 20], includeDemos: false });
     retry.flush({ imported: [], alreadyImported: [], unavailable: [10], invalid: [20] });
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/status`).flush(linkedStatus());
   });
@@ -662,7 +662,7 @@ describe('SteamPage', () => {
     fixture.detectChanges();
     expect(text()).not.toContain('Steam did not respond in time');
     const retry = httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/import`);
-    expect(retry.request.body).toEqual({ steamAppIds: [570] });
+    expect(retry.request.body).toEqual({ steamAppIds: [570], includeDemos: false });
     retry.flush({ imported: [], alreadyImported: [570], unavailable: [], invalid: [] });
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/status`).flush(linkedStatus());
     fixture.detectChanges();
@@ -765,6 +765,56 @@ describe('SteamPage', () => {
     expect((fixture.nativeElement.querySelector('.steam-show-imported input') as HTMLInputElement).checked).toBe(false);
   });
 
+  it('hides demos by default and imports them only after Include demos is checked', () => {
+    loadPreview([
+      { steamAppId: 570, name: 'Dota 2', playtimeForeverMinutes: null, alreadyImported: false, isDemo: false },
+      { steamAppId: 10, name: 'Starfall Trial', playtimeForeverMinutes: 5, alreadyImported: false, isDemo: true },
+      { steamAppId: 20, name: 'Old Demo', playtimeForeverMinutes: 5, alreadyImported: true, isDemo: true },
+    ]);
+
+    expect(text()).toContain('1 game on Steam is not in your library yet.');
+    expect(text()).toContain('Include demos (1)');
+    expect(text()).toContain('1 demo is hidden.');
+    expect(text()).not.toContain('Starfall Trial');
+    clickButton('.steam-preview__header .btn--secondary');
+    fixture.detectChanges();
+    expect([...fixture.componentInstance['selected']()]).toEqual([570]);
+    fixture.componentInstance['onToggle'](10);
+    expect([...fixture.componentInstance['selected']()]).toEqual([570]);
+
+    includeDemos();
+    expect(text()).toContain('Starfall Trial');
+    expect(text()).toContain('Demo');
+    expect(text()).toContain('2 games on Steam are not in your library yet.');
+    checkboxesAll()[1].click();
+    fixture.detectChanges();
+    expect(new Set(fixture.componentInstance['selected']())).toEqual(new Set([570, 10]));
+
+    includeDemos();
+    expect(text()).not.toContain('Starfall Trial');
+    expect([...fixture.componentInstance['selected']()]).toEqual([570]);
+    includeDemos();
+    checkboxesAll()[1].click();
+    fixture.detectChanges();
+
+    importButton().click();
+    const request = httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/import`);
+    expect(request.request.body).toEqual({ steamAppIds: [570, 10], includeDemos: true });
+    request.flush({
+      imported: [{ steamAppId: 570, videoGameId: 'game-570', name: 'Dota 2' }],
+      alreadyImported: [], unavailable: [], invalid: [], excludedDemos: [10],
+    });
+    httpMock.expectOne(`${environment.apiBaseUrl}/steam/status`).flush(linkedStatus());
+    fixture.detectChanges();
+    expect(text()).toContain('Demos not imported: 1');
+  });
+
+  it('shows no demo option when the sync found no new demos', () => {
+    loadPreview();
+    expect(text()).not.toContain('Include demos');
+    expect(fixture.nativeElement.querySelector('.steam-include-demos')).toBeNull();
+  });
+
   it('401 shows error message', () => {
     fixture.detectChanges();
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/status`).flush(
@@ -791,6 +841,11 @@ describe('SteamPage', () => {
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/preview`).flush({
       state: 'Success', candidates, message: null,
     });
+    fixture.detectChanges();
+  }
+
+  function includeDemos(): void {
+    ((fixture.nativeElement as HTMLElement).querySelector('.steam-include-demos input') as HTMLInputElement).click();
     fixture.detectChanges();
   }
 

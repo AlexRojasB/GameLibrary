@@ -119,7 +119,7 @@ public sealed class SteamController : ControllerBase
             var preview = await _steam.PreviewAsync(userId, ct);
             return Ok(new SteamLibraryPreviewResponse(
                 preview.State,
-                preview.Candidates.Select(c => new SteamPreviewCandidateResponse(c.SteamAppId, c.Name, c.PlaytimeForeverMinutes, c.AlreadyImported)).ToList(),
+                preview.Candidates.Select(c => new SteamPreviewCandidateResponse(c.SteamAppId, c.Name, c.PlaytimeForeverMinutes, c.AlreadyImported, c.IsDemo)).ToList(),
                 preview.Message));
         }
         catch (SteamAccountNotLinkedException ex)
@@ -155,12 +155,13 @@ public sealed class SteamController : ControllerBase
 
         try
         {
-            var result = await _steam.ImportAsync(userId, request?.SteamAppIds, ct);
+            var result = await _steam.ImportAsync(userId, request?.SteamAppIds, request?.IncludeDemos ?? false, ct);
             return Ok(new SteamImportResponse(
                 result.Imported.Select(i => new SteamImportedGameResponse(i.SteamAppId, i.VideoGameId, i.Name)).ToList(),
                 result.AlreadyImported.Select(i => (long)i).ToList(),
                 result.Unavailable.Select(i => (long)i).ToList(),
-                result.Invalid.Select(i => (long)i).ToList()));
+                result.Invalid.Select(i => (long)i).ToList(),
+                result.ExcludedDemos.Select(i => (long)i).ToList()));
         }
         catch (InvalidSteamImportRequestException ex)
         {

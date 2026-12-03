@@ -135,6 +135,9 @@ jobs:
         run: |
           npm install --global npm@11.12.1
           npm ci
+          # --with-deps runs apt-get install; refresh stale runner package lists first
+          # (otherwise font packages can be "not available" and the install exits 100).
+          sudo apt-get update
           npx --no-install playwright install --with-deps chromium
       - name: Run desktop project with local fake providers
         working-directory: src/frontend

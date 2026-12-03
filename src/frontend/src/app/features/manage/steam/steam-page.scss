@@ -90,7 +90,8 @@
     font-weight: 600;
   }
 
-  &-show-imported {
+  &-show-imported,
+  &-include-demos {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -156,7 +157,18 @@
       border-radius: 999px;
       background: color-mix(in srgb, var(--color-accent) 14%, transparent);
       color: var(--color-accent-strong);
+
+      &--demo {
+        background: color-mix(in srgb, var(--color-muted) 16%, transparent);
+        color: var(--color-muted);
+      }
     }
+  }
+
+  &-demos-hint {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--color-muted);
   }
 
   &-import-result {
