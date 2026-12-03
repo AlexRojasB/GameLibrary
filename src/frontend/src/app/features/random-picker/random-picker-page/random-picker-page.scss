@@ -396,3 +396,9 @@
 @keyframes picker-skip-flight {
   to { opacity: 0; transform: translateY(3rem) scale(0.55) rotate(-4deg); }
 }
+
+.random-picker__track {
+  display: block;
+  margin-bottom: 0.75rem;
+  scroll-margin-top: 6.5rem;
+}

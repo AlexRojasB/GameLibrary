@@ -1,4 +1,4 @@
-import { afterNextRender, Component, ElementRef, inject, Injector, input, OnDestroy, output, signal } from '@angular/core';
+import { Component, effect, ElementRef, input, OnDestroy, output, signal, untracked, viewChild } from '@angular/core';
 
 import { CoverImage } from '../../games/cover-image/cover-image';
 import type { CoverReference } from '../../games/covers/cover-types';
@@ -8,90 +8,127 @@ export interface ReelCover extends CoverReference {
   name: string;
 }
 
-const STEP_PX = 124; // 7rem cover + 0.75rem gap
-const COVER_PX = 112;
-const LAND_MS = 1300;
+export interface ReelSpin {
+  /** Covers that can flash through the spinning slot. */
+  pool: ReelCover[];
+  /** The game the server already chose; the slot always stops on it. */
+  result: ReelCover;
+}
+
+const STEP_PX = 80; // 4.5rem cover + 0.5rem gap
+const SPIN_MS = 1300;
+const FRAME_MOVE_MS = 350;
 
 /**
- * GL-36: decorative cover roulette shown after Pick/Skip. The server already chose `result`;
- * the strip only spins past other covers and stops on it. Hidden from assistive technology.
+ * Persistent round track (owner design, 3 Dec 2026, GL-43).
  *
- * Semi-roulette (owner request, 3 Dec 2026): the games already shown this round (`trail`,
- * oldest first) sit to the left, with the latest one starting inside the frame. New candidates
- * come in from the right, and the strip glides until the new game is in the frame.
+ * The games shown in this round sit in a row, oldest on the left, and the current one is inside
+ * the frame. When a new suggestion arrives, a new slot opens to the right of the current game,
+ * covers flash through it slot-machine style until it stops on the server's choice, and then the
+ * frame moves onto it. The previous games stay visible on the left. Decorative only: the server
+ * chooses, and the track is hidden from assistive technology (the card below announces the game).
  */
 @Component({
   selector: 'app-picker-reel',
   imports: [CoverImage],
   template: `
-    <div class="picker-reel" aria-hidden="true">
-      <div class="picker-reel__strip" [style.transform]="'translateX(' + offset() + 'px)'"
-        [class.is-landing]="landing()" (transitionend)="finish()">
-        @for (cover of strip(); track cover.key + '-' + $index) {
-          <app-cover-image class="picker-reel__cover" imageClass="picker-reel__cover"
-            [class.is-shown]="$index < trailCount()" [class.is-result]="$index === strip().length - 1"
+    <div class="picker-track" #scroller aria-hidden="true">
+      <div class="picker-track__row">
+        @for (cover of items(); track cover.key + '-' + $index) {
+          <app-cover-image class="picker-track__cover" imageClass="picker-track__cover"
+            [class.is-past]="$index !== frameIndex()"
             [coverImageUrl]="cover.coverImageUrl" [coverUploadId]="cover.coverUploadId" [name]="cover.name" alt="" />
         }
+        @if (slot(); as cover) {
+          <app-cover-image class="picker-track__cover picker-track__slot" imageClass="picker-track__cover"
+            [class.is-landed]="slotLanded()"
+            [coverImageUrl]="cover.coverImageUrl" [coverUploadId]="cover.coverUploadId" [name]="cover.name" alt="" />
+        }
+        @if (frameIndex() >= 0) {
+          <div class="picker-track__frame" [style.transform]="'translateX(' + frameIndex() * step + 'px)'"></div>
+        }
       </div>
-      <div class="picker-reel__frame"></div>
     </div>
   `,
   styleUrl: './picker-reel.scss',
 })
 export class PickerReel implements OnDestroy {
-  readonly pool = input.required<ReelCover[]>();
-  readonly result = input.required<ReelCover>();
-  /** Games already shown this round, oldest first; the last one starts in the frame. */
-  readonly trail = input<ReelCover[]>([]);
+  /** Games already shown this round, oldest first. Without a spin, the last one is current. */
+  readonly items = input<ReelCover[]>([]);
+  /** A new suggestion to reveal in a slot to the right of the current game. */
+  readonly spin = input<ReelSpin | null>(null);
   readonly landed = output<void>();
 
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly injector = inject(Injector);
-  private timer: ReturnType<typeof setTimeout> | null = null;
-  private done = false;
+  protected readonly step = STEP_PX;
+  protected readonly slot = signal<ReelCover | null>(null);
+  protected readonly slotLanded = signal(false);
+  protected readonly frameIndex = signal(-1);
 
-  protected readonly strip = signal<ReelCover[]>([]);
-  protected readonly offset = signal(0);
-  protected readonly landing = signal(false);
-  protected readonly trailCount = signal(0);
+  private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
+  private timers: ReturnType<typeof setTimeout>[] = [];
 
   constructor() {
-    afterNextRender(() => this.start(), { injector: this.injector });
+    effect(() => {
+      const spin = this.spin();
+      const count = this.items().length;
+      untracked(() => (spin ? this.start(spin, count) : this.settle(count)));
+    });
   }
 
-  private start(): void {
-    const trail = this.trail().filter((cover) => cover.key !== this.result().key).slice(-4);
-    const shownKeys = new Set(trail.map((cover) => cover.key));
-    const others = shuffle(this.pool().filter((cover) => cover.key !== this.result().key && !shownKeys.has(cover.key)));
-    const filler: ReelCover[] = [];
-    for (let i = 0; others.length > 0 && filler.length < 8; i++) filler.push(others[i % others.length]);
-    const strip = [...trail, ...filler, this.result()];
-    this.strip.set(strip);
-    this.trailCount.set(trail.length);
-    const width = this.host.nativeElement.getBoundingClientRect().width;
-    const centre = width / 2 - COVER_PX / 2;
-    // Start with the latest shown game in the frame (or the first candidate), then glide to the result.
-    const startIndex = Math.max(trail.length - 1, 0);
-    this.offset.set(centre - startIndex * STEP_PX);
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      this.landing.set(true);
-      this.offset.set(centre - (strip.length - 1) * STEP_PX);
+  private settle(count: number): void {
+    this.clearTimers();
+    this.slot.set(null);
+    this.slotLanded.set(false);
+    this.frameIndex.set(count - 1);
+    this.scrollToEnd();
+  }
+
+  private start(spin: ReelSpin, count: number): void {
+    this.clearTimers();
+    this.slotLanded.set(false);
+    this.frameIndex.set(count - 1);
+    const shown = new Set(this.items().map((cover) => cover.key));
+    const candidates = shuffle(spin.pool.filter((cover) => cover.key !== spin.result.key && !shown.has(cover.key)));
+    this.slot.set(candidates[0] ?? spin.result);
+    this.scrollToEnd();
+
+    // Slot machine: flips start fast and slow down, then stop on the result.
+    let elapsed = 0;
+    let delay = 55;
+    let i = 1;
+    while (candidates.length > 1 && elapsed + delay < SPIN_MS) {
+      elapsed += delay;
+      const cover = candidates[i % candidates.length];
+      this.later(elapsed, () => this.slot.set(cover));
+      delay = Math.round(delay * 1.17);
+      i++;
+    }
+    this.later(SPIN_MS, () => {
+      this.slot.set(spin.result);
+      this.slotLanded.set(true);
+      this.frameIndex.set(count); // the frame slides from the old current onto the new slot
+    });
+    this.later(SPIN_MS + FRAME_MOVE_MS + 250, () => this.landed.emit());
+  }
+
+  private later(ms: number, run: () => void): void {
+    this.timers.push(setTimeout(run, ms));
+  }
+
+  private scrollToEnd(): void {
+    queueMicrotask(() => requestAnimationFrame(() => {
+      const element = this.scroller()?.nativeElement;
+      if (element && typeof element.scrollTo === 'function') element.scrollTo({ left: element.scrollWidth, behavior: reelMotionAllowed() ? 'smooth' : 'auto' });
     }));
-    // transitionend can be skipped (background tab); never leave the reel up.
-    this.timer = setTimeout(() => this.finish(), LAND_MS + 400);
   }
 
-  protected finish(): void {
-    if (this.done) return;
-    this.done = true;
-    if (this.timer) clearTimeout(this.timer);
-    this.host.nativeElement.classList.add('is-landed');
-    setTimeout(() => this.landed.emit(), 220);
+  private clearTimers(): void {
+    this.timers.forEach(clearTimeout);
+    this.timers = [];
   }
 
   ngOnDestroy(): void {
-    if (this.timer) clearTimeout(this.timer);
-    this.done = true;
+    this.clearTimers();
   }
 }
 
@@ -104,7 +141,7 @@ function shuffle<T>(items: T[]): T[] {
   return copy;
 }
 
-/** Roulette only where motion is welcome; tests and reduced-motion users get the result directly. */
+/** Spins only where motion is welcome; tests and reduced-motion users get the result directly. */
 export function reelMotionAllowed(): boolean {
   return typeof window !== 'undefined'
     && typeof window.matchMedia === 'function'

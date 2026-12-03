@@ -1,70 +1,67 @@
 :host {
   display: block;
-  position: relative;
-  overflow: hidden;
-  height: 13rem;
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--color-accent-soft) 55%, var(--color-surface));
 }
 
-.picker-reel__strip {
-  position: absolute;
-  top: 1.25rem;
-  left: 0;
-  display: flex;
-  gap: 0.75rem;
-  will-change: transform;
+.picker-track {
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0.5rem 0.25rem;
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--color-accent-soft) 45%, var(--color-surface));
+}
 
-  &.is-landing {
-    // Fast start, long ease out, tiny overshoot back onto the result.
-    transition: transform 1.3s cubic-bezier(0.12, 0.75, 0.25, 1.06);
+.picker-track__row {
+  position: relative;
+  display: flex;
+  gap: 0.5rem;
+  width: max-content;
+  padding: 0.3rem 0.5rem;
+}
+
+.picker-track__cover {
+  flex: none;
+  width: 4.5rem;
+  height: 6.75rem;
+  border-radius: 0.6rem;
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+
+  &.is-past {
+    opacity: 0.6;
   }
 }
 
-.picker-reel__cover {
-  flex: none;
-  width: 7rem;
-  height: 10.5rem;
-  border-radius: 0.8rem;
-  overflow: hidden;
-  box-shadow: var(--shadow-card);
-}
-
-.picker-reel__cover.is-shown {
-  opacity: 0.55;
-  filter: grayscale(0.4);
-}
-
-:host(.is-landed) .picker-reel__cover.is-result {
-  animation: picker-reel-ping 0.45s ease-out;
-}
-
-@keyframes picker-reel-ping {
-  40% { transform: translateY(-0.35rem) scale(1.05); }
-}
-
-.picker-reel__frame {
+// The frame sits on the current game; it slides onto a new slot once that slot stops.
+.picker-track__frame {
   position: absolute;
-  top: 0.75rem;
-  bottom: 0.75rem;
-  left: 50%;
-  width: 8rem;
-  margin-left: -4rem;
+  top: 0;
+  left: 0.2rem;
+  width: 5.1rem;
+  height: 7.35rem;
   border: 3px solid var(--color-accent);
-  border-radius: 1.1rem;
+  border-radius: 0.85rem;
   pointer-events: none;
+  transition: transform 0.35s cubic-bezier(0.3, 0.7, 0.3, 1.1);
 }
 
-:host(.is-landed) .picker-reel__frame {
-  animation: picker-reel-pulse 0.4s ease-out;
+@media (prefers-reduced-motion: no-preference) {
+  .picker-track__slot {
+    animation: picker-slot-open 0.25s ease-out;
+
+    &.is-landed {
+      animation: picker-slot-ping 0.45s ease-out 0.3s;
+    }
+  }
 }
 
-@keyframes picker-reel-pulse {
-  40% { transform: scale(1.06); }
+@keyframes picker-slot-open {
+  from { opacity: 0; transform: scale(0.6); }
+}
+
+@keyframes picker-slot-ping {
+  40% { transform: translateY(-0.3rem) scale(1.06); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .picker-reel__strip.is-landing { transition: none; }
-  :host(.is-landed) .picker-reel__frame,
-  :host(.is-landed) .picker-reel__cover.is-result { animation: none; }
+  .picker-track__frame { transition: none; }
 }
