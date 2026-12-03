@@ -6,6 +6,7 @@ import { Platform } from '../../platforms/platform';
 import { PlatformsService } from '../../platforms/platforms.service';
 
 import { Genre } from '../genres';
+import { GAME_STATUSES, GameStatusLabelPipe } from '../game-status';
 import { GenresService } from '../genres.service';
 import { AcquisitionStatus, GameStatus, VideoGame, VideoGameInput } from '../video-game';
 import { CoverImageSearch } from '../cover-image-search/cover-image-search';
@@ -14,11 +15,10 @@ import { coverUpdateFor } from '../covers/cover-save';
 import { UpdateSafety } from '../../../core/update/update-safety';
 
 const ACQUISITION_STATUSES: AcquisitionStatus[] = ['Owned', 'Wishlist', 'Interested'];
-const GAME_STATUSES: GameStatus[] = ['Backlog', 'Playing', 'Completed', 'Abandoned', 'WantToPlay'];
 
 @Component({
   selector: 'app-video-game-form',
-  imports: [ReactiveFormsModule, RouterLink, CoverImageSearch],
+  imports: [ReactiveFormsModule, RouterLink, CoverImageSearch, GameStatusLabelPipe],
   templateUrl: './video-game-form.html',
   styleUrl: './video-game-form.scss',
 })

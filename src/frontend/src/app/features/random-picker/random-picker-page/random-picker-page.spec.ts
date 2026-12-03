@@ -176,12 +176,32 @@ describe('RandomPickerPage current-round recovery', () => {
   it('puts Skip directly under the suggested name and reloads Recent rounds and Stats after it', () => {
     propose();
     insightRequests();
-    const body = (fixture.nativeElement as HTMLElement).querySelector('.random-picker-card--current .random-picker-card__body')!;
-    const titleRow = body.querySelector('.random-picker-card__title-row')!;
-    expect(titleRow.nextElementSibling?.querySelector('button')?.textContent?.trim()).toBe('Skip');
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.random-picker-card--current')!;
+    const titleRow = card.querySelector('.random-picker-card__title-row')!;
+    const actions = titleRow.nextElementSibling!;
+    const labels = [...actions.querySelectorAll('button')].map((button) => button.textContent?.trim());
+    expect(labels[0]).toBe('Skip');
+    // GL-33: Select Game sits beside Skip and is the only primary action.
+    expect(labels[1]).toBe('Select Game');
+    expect(card.querySelectorAll('.button--primary')).toHaveLength(1);
+    expect(card.querySelector('.button--primary')?.textContent?.trim()).toBe('Select Game');
     click('Skip');
     settle(skip(), proposal('All', [board, video], 2));
     expect(insightRequests()).toHaveLength(2);
+  });
+
+  it('shows Clear filters only while a picker filter is active', () => {
+    load(proposal());
+    const labels = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('.random-picker__filter-summary button')]
+      .map((button) => button.textContent?.trim());
+    expect(labels()).not.toContain('Clear filters');
+    page()['onFamilyFriendlyOnly'](true);
+    fixture.detectChanges();
+    expect(labels()).toContain('Clear filters');
+    http.expectOne(r => r.method === 'PUT' && r.url.endsWith('/rounds/All'))
+      .flush({ ...proposal(), revision: 2, result: null, state: null, filters: { ...filters, familyFriendlyOnly: true } });
+    fixture.detectChanges();
+    insightRequests();
   });
 
   it('switches between independent rounds without carrying filters or history across modes', () => {

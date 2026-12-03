@@ -134,11 +134,36 @@
 
 .random-picker-card--current {
   grid-template-columns: minmax(9rem, 12rem) 1fr;
+  grid-template-areas:
+    'cover title'
+    'cover actions'
+    'cover body';
+  grid-template-rows: auto auto 1fr;
+  align-items: start;
   border-color: color-mix(in srgb, var(--color-accent) 32%, var(--color-line));
   background:
     radial-gradient(circle at top left, rgba(180, 95, 53, 0.13), transparent 14rem),
     var(--color-surface-raised);
   box-shadow: var(--shadow-card);
+  // Clears the sticky top bar when the card is scrolled into view after Pick/Skip.
+  scroll-margin-top: 6.5rem;
+
+  > .random-picker-card__cover {
+    grid-area: cover;
+  }
+
+  > .random-picker-card__title-row {
+    grid-area: title;
+  }
+
+  > .random-picker-card__round-actions {
+    grid-area: actions;
+  }
+
+  > .random-picker-card__selection-error,
+  > .random-picker-card__body {
+    grid-column: 2;
+  }
 }
 
 .random-picker-card__cover,
@@ -204,34 +229,105 @@
 .random-picker-card__round-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
-  margin: 0.75rem 0 0.5rem;
+  margin: 0.25rem 0;
 }
 
-.random-picker__skip {
-  min-width: 9rem;
+.random-picker__skip,
+.random-picker__select {
+  min-width: 8.5rem;
   min-height: 3rem;
   border-radius: 999px;
+  white-space: nowrap;
+}
+
+.random-picker__start-over {
+  min-height: 2.75rem;
+}
+
+.random-picker-card__selection-error p {
+  margin: 0 0 0.5rem;
 }
 
 @media (max-width: 640px) {
-  .random-picker__filter-summary,
-  .random-picker__actions,
-  .random-picker-card__title-row {
-    align-items: flex-start;
-    flex-direction: column;
+  .random-picker__panel {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    gap: 0.6rem;
   }
 
+  .random-picker__mode {
+    max-width: none;
+  }
+
+  // Mode and the filter buttons share one row; the summary drops below.
   .random-picker__filter-summary {
-    grid-template-columns: 1fr;
+    display: contents;
+
+    p {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      font-size: 0.9rem;
+    }
 
     div {
-      align-items: stretch;
-      flex-direction: column;
+      grid-column: 2;
+      grid-row: 1;
+      flex-wrap: nowrap;
     }
+  }
+
+  .random-picker__controls {
+    grid-column: 1 / -1;
+  }
+
+  .random-picker__actions {
+    align-items: stretch;
+    flex-direction: column;
   }
 
   .random-picker-card {
     grid-template-columns: 1fr;
+  }
+
+  // Small cover beside the name so the name and both actions fit above the fold.
+  .random-picker-card--current {
+    grid-template-columns: 6.5rem 1fr;
+    grid-template-areas:
+      'cover title'
+      'actions actions'
+      'body body';
+    grid-template-rows: auto;
+    gap: 0.75rem;
+
+    > .random-picker-card__selection-error,
+    > .random-picker-card__body {
+      grid-column: 1 / -1;
+    }
+
+    .random-picker-card__title-row {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.4rem;
+
+      h2 {
+        font-size: 1.3rem;
+      }
+    }
+  }
+
+  .random-picker-card__round-actions {
+    .random-picker__skip,
+    .random-picker__select {
+      flex: 1 1 0;
+      min-width: 0;
+      padding-inline: 0.5rem;
+    }
+
+    .random-picker__start-over {
+      flex-basis: 100%;
+    }
   }
 }

@@ -1,11 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { Observable, takeUntil } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { CoverImage } from '../../games/cover-image/cover-image';
+import { GAME_STATUSES, GameStatusLabelPipe } from '../../games/game-status';
 import { editRequestState } from '../../games/edit-request';
 import type { InteractionType } from '../../games/board-game';
 import { Genre } from '../../games/genres';
@@ -24,7 +25,6 @@ import {
 import { PickerInsights } from '../picker-insights/picker-insights';
 import { PickerRoundService } from '../picker-round.service';
 
-const GAME_STATUSES: GameStatus[] = ['Backlog', 'Playing', 'Completed', 'Abandoned', 'WantToPlay'];
 const INTERACTION_TYPES: InteractionType[] = ['Cooperative', 'Competitive'];
 const MODES: { value: RandomPickerMode; label: string }[] = [
   { value: 'All', label: 'All' },
@@ -34,7 +34,7 @@ const MODES: { value: RandomPickerMode; label: string }[] = [
 
 @Component({
   selector: 'app-random-picker-page',
-  imports: [CoverImage, PickerInsights],
+  imports: [CoverImage, PickerInsights, GameStatusLabelPipe],
   templateUrl: './random-picker-page.html',
   styleUrl: './random-picker-page.scss',
 })
@@ -66,7 +66,11 @@ export class RandomPickerPage {
   protected readonly selectionError = signal('');
   // Bumped after Pick, Skip, Select and Start over so Recent rounds and Stats stay current.
   protected readonly insightsVersion = signal(0);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private revealNextResult = false;
   protected readonly filterSummary = computed(() => filterSummary(this.mode(), this.filters()));
+  protected readonly hasActiveFilters = computed(() => activeFilterCount(this.mode(), this.filters()) > 0);
   protected readonly historyItems = computed(() => {
     const current = this.currentResult();
     if (current === null) {
@@ -230,6 +234,7 @@ export class RandomPickerPage {
 
   private sendPick(skip: boolean): void {
     if (!this.ready() || this.loading() || this.selectionPending()) return;
+    this.revealNextResult = true;
     const generation = ++this.pickGeneration;
     this.loading.set(true);
     this.error.set('');
@@ -261,6 +266,10 @@ export class RandomPickerPage {
           return;
         }
         this.applyRound(round);
+        if (this.revealNextResult && round.result) {
+          this.revealNextResult = false;
+          afterNextRender(() => this.revealCurrentPick(), { injector: this.injector });
+        }
       },
       error: (error: HttpErrorResponse) => {
         if (generation !== this.pickGeneration) {
@@ -278,6 +287,18 @@ export class RandomPickerPage {
           : `${this.errorMessage(error)} Reload round before continuing.`);
       },
     });
+  }
+
+  // GL-33: after Pick or Skip, make sure the name and Select Game are on screen (phones).
+  private revealCurrentPick(): void {
+    const card = this.host.nativeElement.querySelector<HTMLElement>('.random-picker-card--current');
+    if (!card || typeof card.scrollIntoView !== 'function') return;
+    // Visible enough when the Skip / Select Game row clears the fixed bottom navigation.
+    const actions = card.querySelector<HTMLElement>('.random-picker-card__round-actions') ?? card;
+    const rect = actions.getBoundingClientRect();
+    if (rect.top >= 0 && rect.bottom <= window.innerHeight - 88) return;
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    card.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
   }
 
   private saveFilters(): void {

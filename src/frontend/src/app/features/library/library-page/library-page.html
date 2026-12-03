@@ -109,7 +109,7 @@
           Game status
           <select multiple (change)="onGameStatuses($event)">
             @for (status of gameStatuses; track status) {
-              <option [value]="status" [selected]="filters().gameStatuses.includes(status)">{{ status }}</option>
+              <option [value]="status" [selected]="filters().gameStatuses.includes(status)">{{ status | gameStatusLabel }}</option>
             }
           </select>
         </label>
@@ -182,7 +182,7 @@
                 <p>Genres: {{ genreNames(item) }}</p>
               }
               @if (item.gameStatus !== null) {
-                <p>Status: {{ item.gameStatus }}</p>
+                <p>Status: {{ item.gameStatus | gameStatusLabel }}</p>
               }
               @if (item.progressPercentage !== null) {
                 <p>Progress: {{ item.progressPercentage }}%</p>

@@ -6,7 +6,8 @@
   --color-ink: #2a2118;
   --color-muted: #746657;
   --color-line: #eadbc8;
-  --color-accent: #b45f35;
+  // #a6552e gives 5.1:1 under the #fffaf1 button text (WCAG AA); #b45f35 gave 4.36:1.
+  --color-accent: #a6552e;
   --color-accent-strong: #873f22;
   --color-accent-soft: #f4dfcc;
   --color-success: #2f6d3d;
