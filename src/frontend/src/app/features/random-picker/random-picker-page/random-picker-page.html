@@ -157,6 +157,8 @@
         <p>Every owned game matching the current mode and filters has already appeared in this round.</p>
         <button type="button" class="button button--secondary" (click)="resetShownHistory()">Start over</button>
       </div>
+    } @else if (reel(); as spin) {
+      <app-picker-reel [pool]="spin.pool" [result]="spin.result" (landed)="onReelLanded()" />
     } @else if (currentResult(); as result) {
       <article class="random-picker-card random-picker-card--current" aria-label="Current pick">
       <app-cover-image class="random-picker-card__cover" imageClass="random-picker-card__cover"

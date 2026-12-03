@@ -23,6 +23,9 @@ import {
   RandomPickerState,
 } from '../random-picker';
 import { PickerInsights } from '../picker-insights/picker-insights';
+import { PickerReel, ReelCover, reelMotionAllowed } from '../picker-reel/picker-reel';
+import { LibraryService } from '../../library/library.service';
+import type { LibraryItem } from '../../library/library';
 import { PickerRoundService } from '../picker-round.service';
 
 const INTERACTION_TYPES: InteractionType[] = ['Cooperative', 'Competitive'];
@@ -34,7 +37,7 @@ const MODES: { value: RandomPickerMode; label: string }[] = [
 
 @Component({
   selector: 'app-random-picker-page',
-  imports: [CoverImage, PickerInsights, GameStatusLabelPipe],
+  imports: [CoverImage, PickerInsights, GameStatusLabelPipe, PickerReel],
   templateUrl: './random-picker-page.html',
   styleUrl: './random-picker-page.scss',
 })
@@ -69,6 +72,10 @@ export class RandomPickerPage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private revealNextResult = false;
+  private readonly library = inject(LibraryService);
+  // GL-36: covers the roulette spins past; loaded once, only where motion is allowed.
+  private readonly reelPool = signal<LibraryItem[]>([]);
+  protected readonly reel = signal<{ pool: ReelCover[]; result: ReelCover } | null>(null);
   protected readonly filterSummary = computed(() => filterSummary(this.mode(), this.filters()));
   protected readonly hasActiveFilters = computed(() => activeFilterCount(this.mode(), this.filters()) > 0);
   protected readonly historyItems = computed(() => {
@@ -84,6 +91,7 @@ export class RandomPickerPage {
   protected readonly interactionTypes = INTERACTION_TYPES;
 
   constructor() {
+    if (reelMotionAllowed()) this.loadReelPool();
     this.auth.subjectChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       this.clearLocalRound();
       this.selectionPending.set(false);
@@ -268,7 +276,8 @@ export class RandomPickerPage {
         this.applyRound(round);
         if (this.revealNextResult && round.result) {
           this.revealNextResult = false;
-          afterNextRender(() => this.revealCurrentPick(), { injector: this.injector });
+          this.startReel(round.result);
+          if (this.reel() === null) afterNextRender(() => this.revealCurrentPick(), { injector: this.injector });
         }
       },
       error: (error: HttpErrorResponse) => {
@@ -278,6 +287,7 @@ export class RandomPickerPage {
         this.loading.set(false);
         this.ready.set(false);
         this.currentResult.set(null);
+        this.reel.set(null);
         if (error.status === 401) {
           this.handleSessionExpired();
           return;
@@ -287,6 +297,29 @@ export class RandomPickerPage {
           : `${this.errorMessage(error)} Reload round before continuing.`);
       },
     });
+  }
+
+  protected onReelLanded(): void {
+    this.reel.set(null);
+    afterNextRender(() => this.revealCurrentPick(), { injector: this.injector });
+  }
+
+  private startReel(result: RandomPickerItem): void {
+    if (!reelMotionAllowed()) return;
+    const type = this.mode() === 'VideoGames' ? 'VideoGame' : this.mode() === 'BoardGames' ? 'BoardGame' : null;
+    const pool = this.reelPool()
+      .filter((item) => item.acquisitionStatus === 'Owned' && !item.isExcludedFromPicker && (type === null || item.gameType === type))
+      .map((item): ReelCover => ({ key: item.id, name: item.name, coverImageUrl: item.coverImageUrl, coverUploadId: item.coverUploadId }));
+    const target: ReelCover = { key: result.gameId, name: result.name, coverImageUrl: result.coverImageUrl, coverUploadId: result.coverUploadId };
+    if (pool.filter((cover) => cover.key !== target.key).length < 2) return;
+    this.reel.set({ pool, result: target });
+  }
+
+  private loadReelPool(): void {
+    const filters = { search: '', gameType: null, acquisitionStatuses: [], platformIds: [], genreIds: [], ratingMin: null,
+      playerCount: null, interactionTypes: [], gameStatuses: [], familyFriendlyOnly: false, hidePickerExcluded: true };
+    this.library.browse(filters, 'NameAsc').pipe(takeUntilDestroyed(this.destroyRef), takeUntil(this.auth.subjectChanges))
+      .subscribe({ next: (items) => this.reelPool.set(items), error: () => this.reelPool.set([]) });
   }
 
   // GL-33: after Pick or Skip, make sure the name and Select Game are on screen (phones).
@@ -315,6 +348,7 @@ export class RandomPickerPage {
   private clearDisplayedResult(): void {
     // Pending picks no longer describe the current filters or shown-history pool.
     this.pickGeneration++;
+    this.reel.set(null);
     this.loading.set(false);
     this.currentResult.set(null);
     this.currentState.set(null);
