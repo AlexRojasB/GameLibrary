@@ -59,7 +59,7 @@
 
   &__expired,
   &__error {
-    color: #b3261e;
+    color: var(--color-danger);
   }
 }
 
@@ -107,7 +107,7 @@
 
   &--pick {
     background:
-      radial-gradient(circle at top right, rgba(180, 95, 53, 0.2), transparent 16rem),
+      radial-gradient(circle at top right, color-mix(in srgb, var(--color-accent) 20%, transparent), transparent 16rem),
       var(--color-surface-raised);
   }
 }

@@ -145,19 +145,19 @@ describe('VideoGameForm', () => {
     ]);
   });
 
-  it('orders shared form fields before game-specific details', () => {
+  it('orders core fields first and the cover area just above Notes (review #17)', () => {
     configure();
     flushOptions([steam], [action]);
 
     const root = fixture.nativeElement as HTMLElement;
     const orderedIds = [
       'game-form-name',
-      'game-form-cover',
-      'game-form-family-friendly',
       'game-form-acquisition',
       'game-form-status',
       'game-form-minimum-players',
       'game-form-rating',
+      'game-form-family-friendly',
+      'game-form-cover',
       'game-form-notes',
     ];
     const positions = orderedIds.map((id) => {

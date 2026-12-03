@@ -160,6 +160,24 @@ describe('RandomPickerPage current-round recovery', () => {
     http.expectNone(r => r.url.endsWith('/play-log') || r.url.endsWith('/random-picker/pick'));
   });
 
+  it('lets the skipped card fly out before drawing when motion is allowed (animation B)', async () => {
+    propose();
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: true, media: query }) as MediaQueryList);
+    try {
+      click('Skip');
+      const card = (fixture.nativeElement as HTMLElement).querySelector('.random-picker-card--current');
+      expect(card?.classList).toContain('is-skipping');
+      http.expectNone(r => r.url.endsWith('/skip'));
+      await new Promise(resolve => setTimeout(resolve, 300));
+      skip().flush(proposal('All', [board, video], 2));
+      fixture.detectChanges();
+      expect(page()['skipping']()).toBe(false);
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it('shows history and stats inline instead of linking to separate History and Stats screens', () => {
     load(proposal('All', [video, board], 2));
     const host = fixture.nativeElement as HTMLElement;

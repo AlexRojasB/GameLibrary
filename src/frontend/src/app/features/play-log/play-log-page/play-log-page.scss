@@ -40,7 +40,7 @@
   display: grid;
   place-items: center;
   background:
-    radial-gradient(circle at top, rgba(180, 95, 53, 0.18), transparent 7rem),
+    radial-gradient(circle at top, color-mix(in srgb, var(--color-accent) 18%, transparent), transparent 7rem),
     var(--color-accent-soft);
   color: var(--color-accent-strong);
   font-weight: 900;
