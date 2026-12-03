@@ -12,19 +12,6 @@
   </section>
 
   <section class="board-game-form__section">
-    <app-cover-image-search
-      [gameType]="'BoardGame'"
-      [gameName]="form.controls.name.value"
-      [draft]="draft()"
-      [savedCover]="coverReference() ?? { coverImageUrl: null, coverUploadId: null }"
-      [disabled]="disabled()"
-      (draftChanged)="changeCoverDraft($event)"
-      (busyChanged)="coverBusy.set($event)"
-      (unauthorized)="unauthorized.emit()"
-    />
-  </section>
-
-  <section class="board-game-form__section">
     <label for="board-game-form-acquisition">Acquisition status</label>
     <select id="board-game-form-acquisition" formControlName="acquisitionStatus">
       @for (status of acquisitionStatuses; track status) {
@@ -32,12 +19,6 @@
       }
     </select>
   </section>
-
-  <label class="board-game-form__check-card">
-    <input id="board-game-form-family-friendly" type="checkbox" formControlName="isFamilyFriendly" aria-describedby="board-game-form-family-friendly-help" />
-    <span>Family friendly</span>
-  </label>
-  <p id="board-game-form-family-friendly-help" class="board-game-form__hint">Mark this when the game is appropriate for family play.</p>
 
   <fieldset class="board-game-form__group">
     <legend>Play details</legend>
@@ -89,6 +70,25 @@
     @if (form.controls.rating.errors) {
       <p class="board-game-form__error" role="alert">Rating must be between 1 and 5.</p>
     }
+  </section>
+
+  <label class="board-game-form__check-card">
+    <input id="board-game-form-family-friendly" type="checkbox" formControlName="isFamilyFriendly" aria-describedby="board-game-form-family-friendly-help" />
+    <span>Family friendly</span>
+  </label>
+  <p id="board-game-form-family-friendly-help" class="board-game-form__hint">Mark this when the game is appropriate for family play.</p>
+
+  <section class="board-game-form__section">
+    <app-cover-image-search
+      [gameType]="'BoardGame'"
+      [gameName]="form.controls.name.value"
+      [draft]="draft()"
+      [savedCover]="coverReference() ?? { coverImageUrl: null, coverUploadId: null }"
+      [disabled]="disabled()"
+      (draftChanged)="changeCoverDraft($event)"
+      (busyChanged)="coverBusy.set($event)"
+      (unauthorized)="unauthorized.emit()"
+    />
   </section>
 
   <section class="board-game-form__section">

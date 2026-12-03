@@ -141,7 +141,7 @@ export class CoverImageSearch {
         next: (options) => {
           if (nextAccount !== this.accountSession() || this.destroyed) return;
           this.uploadsEnabled.set(options.enabled);
-          this.uploadStatus.set(options.enabled ? 'JPEG, PNG or static WebP, up to 20 MiB. Photos stay local until Save. Camera capture depends on your device; Upload image is always the file chooser.' : 'Image uploads are disabled. You can still enter an image URL or search.');
+          this.uploadStatus.set(options.enabled ? 'JPEG, PNG or static WebP, up to 20 MiB. Nothing uploads until you save.' : 'Image uploads are disabled. You can still enter an image URL or search.');
         },
         error: (error: HttpErrorResponse) => {
           if (nextAccount !== this.accountSession() || this.destroyed) return;
