@@ -3,6 +3,17 @@ Domain Specification v0.9 --- Game Library
 Status: Approved
 Version: 0.9
 
+GL-16 — persistent Picker history (spec 032):
+PickerHistoryRound belongs to one Library and mode; at most one open round per
+(Library, mode). It closes once, with outcome Selected or StartedOver. Each
+PickerSuggestion has a unique attempt number in its round and one disposition:
+Pending (current proposal, at most one per round), Skipped (the only rejection),
+Selected (at most one, closes the round) or Dismissed (cleared without verdict).
+Navigation/session changes never change a disposition. Suggestions reference
+games by opaque IDs plus the name at suggestion time, so game deletion never
+blocks or rewrites history; deleting the Library deletes its history. Only server
+draws create suggestions; clients never author history.
+
 GL-10 — Completed VideoGame Picker exclusion:
 An entry for a VideoGame with GameStatus=Completed is ineligible for draws,
 saved-current-proposal recovery and new selection, independently of the manual
