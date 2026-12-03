@@ -78,7 +78,7 @@ export class RandomPickerPage {
   private readonly library = inject(LibraryService);
   // GL-36: covers the roulette spins past; loaded once, only where motion is allowed.
   private readonly reelPool = signal<LibraryItem[]>([]);
-  protected readonly reel = signal<{ pool: ReelCover[]; result: ReelCover } | null>(null);
+  protected readonly reel = signal<{ pool: ReelCover[]; result: ReelCover; trail: ReelCover[] } | null>(null);
   protected readonly skipping = signal(false);
   protected readonly filterSummary = computed(() => filterSummary(this.mode(), this.filters()));
   protected readonly hasActiveFilters = computed(() => activeFilterCount(this.mode(), this.filters()) > 0);
@@ -329,7 +329,12 @@ export class RandomPickerPage {
       .map((item): ReelCover => ({ key: item.id, name: item.name, coverImageUrl: item.coverImageUrl, coverUploadId: item.coverUploadId }));
     const target: ReelCover = { key: result.gameId, name: result.name, coverImageUrl: result.coverImageUrl, coverUploadId: result.coverUploadId };
     if (pool.filter((cover) => cover.key !== target.key).length < 2) return;
-    this.reel.set({ pool, result: target });
+    // History is newest first; the reel wants the games already shown this round oldest first.
+    const trail = this.visibleHistory()
+      .filter((item) => item.gameId !== result.gameId)
+      .map((item): ReelCover => ({ key: item.gameId, name: item.name, coverImageUrl: item.coverImageUrl, coverUploadId: item.coverUploadId }))
+      .reverse();
+    this.reel.set({ pool, result: target, trail });
   }
 
   private loadReelPool(): void {
