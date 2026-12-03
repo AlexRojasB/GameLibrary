@@ -197,4 +197,22 @@ public class LibraryFilterRulesTests
     {
         Assert.Throws<InvalidLibraryQueryException>(() => LibraryFilterRules.ParseFamilyFriendlyOnly(value));
     }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData("false", false)]
+    [InlineData("true", true)]
+    public void ParseHidePickerExcluded_accepts_optional_boolean(string? value, bool expected)
+    {
+        Assert.Equal(expected, LibraryFilterRules.ParseHidePickerExcluded(value));
+    }
+
+    [Theory]
+    [InlineData("yes")]
+    [InlineData("1")]
+    public void ParseHidePickerExcluded_rejects_invalid_boolean(string value)
+    {
+        Assert.Throws<InvalidLibraryQueryException>(() => LibraryFilterRules.ParseHidePickerExcluded(value));
+    }
 }

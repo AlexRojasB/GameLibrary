@@ -19,7 +19,7 @@ export class BoardGamesService {
       return this.library.browse({
         search, gameType: 'BoardGame', acquisitionStatuses: [], platformIds: [],
         genreIds: [], ratingMin: null, playerCount: null, interactionTypes: [],
-        gameStatuses: [], familyFriendlyOnly: false,
+        gameStatuses: [], familyFriendlyOnly: false, hidePickerExcluded: false,
       }, 'NameAsc').pipe(map((items) => items.map((item): BoardGame => ({
         id: item.id,
         name: item.name,

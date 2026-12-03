@@ -209,6 +209,36 @@ describe('LibraryPage', () => {
     expect(text(fixture)).not.toContain('Not family friendly');
   });
 
+  it('hides Picker-excluded games through the server filter and clears it', async () => {
+    flushLookups(httpMock);
+    const initial = libraryRequest(httpMock);
+    expect(initial.request.params.has('hidePickerExcluded')).toBe(false);
+    initial.flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    buttonByText(fixture, 'Advanced filters').click();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const checkbox = root.querySelector('.library__picker-filter input') as HTMLInputElement;
+    expect(checkbox.checked).toBe(false);
+    expect(checkbox.labels?.[0].textContent).toContain('Hide games excluded from Picker');
+    checkbox.click();
+    const active = libraryRequest(httpMock);
+    expect(active.request.params.get('hidePickerExcluded')).toBe('true');
+    active.flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(text(fixture)).toContain('1 filter active');
+
+    buttonByText(fixture, 'Clear filters').click();
+    const cleared = libraryRequest(httpMock);
+    expect(cleared.request.params.has('hidePickerExcluded')).toBe(false);
+    cleared.flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(checkbox.checked).toBe(false);
+  });
+
   it('refetches on Family friendly changes for every game type and clears the common filter', async () => {
     flushLookups(httpMock);
     const initial = libraryRequest(httpMock);
