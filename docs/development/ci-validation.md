@@ -29,7 +29,10 @@ Workflow: `.github/workflows/ci.yml` (**CI validation**). Stable job/check names
 | `e2e` | Existing Playwright `chromium-desktop` and `mobile-chrome` projects, API/Angular local servers, fake Auth/Steam/search/Storage | 35 min |
 | `native-runtime` | Existing G01 inspection/smoke/resource/missing/tampered gates and bounded whole-API G06 harness | 45 min |
 
-PRs targeting `dev`/`main` and pushes to these branches run all five jobs. There are
+PRs targeting `dev`/`main`/`qa` and pushes to `main` run all five jobs. Pushes to
+`dev` do not: `dev` only changes through PRs that already ran the checks, and as the
+head of every `dev`→`qa` PR a push run would duplicate that PR's run. Pushes to `qa`
+run the same jobs through `deploy-qa.yml` before deploying. There are
 no path filters, silent suite exclusions, deploy steps, remote migration steps or
 `pull_request_target` execution. Concurrent obsolete runs of the same ref/PR cancel.
 Opening the authorized PR starts these workflows; branch pushes update that PR's run.
