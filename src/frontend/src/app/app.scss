@@ -3,6 +3,7 @@
   padding-bottom: 5.5rem;
 
   &__topbar {
+    view-transition-name: app-topbar;
     position: sticky;
     top: 0;
     z-index: 10;
@@ -130,6 +131,7 @@
   }
 
   &__mobile-nav {
+    view-transition-name: app-mobile-nav;
     position: fixed;
     right: 0.75rem;
     bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));

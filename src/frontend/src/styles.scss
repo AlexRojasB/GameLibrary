@@ -228,3 +228,28 @@ a {
   line-height: 1;
   white-space: nowrap;
 }
+
+// Micro-interactions and page transitions; nothing moves under reduced motion.
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  .button {
+    transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+
+    &:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.16s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

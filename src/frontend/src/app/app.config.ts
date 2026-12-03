@@ -1,6 +1,6 @@
 import { ApplicationConfig, inject, Injector, provideEnvironmentInitializer, provideBrowserGlobalErrorListeners, isDevMode } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withViewTransitions } from '@angular/router';
 
 import { routes } from './app.routes';
 import { provideServiceWorker } from '@angular/service-worker';
@@ -14,7 +14,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideHttpClient(withInterceptors([apiTokenInterceptor, updateWritesInterceptor])),
-    provideRouter(routes),
+    provideRouter(routes, withViewTransitions({ skipInitialTransition: true })),
     provideEnvironmentInitializer(() => { inject(BackNavigation); }),
     { provide: SUPABASE_CLIENT, useFactory: createSupabaseClient },
     // Observe logout/subject changes even away from the Steam feature route.
