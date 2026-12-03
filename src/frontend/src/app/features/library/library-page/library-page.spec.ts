@@ -327,6 +327,10 @@ describe('LibraryPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
+    const clearButtons = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
+      .filter((button) => button.textContent?.trim() === 'Clear filters');
+    expect(clearButtons()).toHaveLength(0);
+
     const sort = [...(fixture.nativeElement as HTMLElement).querySelectorAll('select')].find((select) =>
       [...select.options].some((option) => option.value === 'RecentlyAdded'),
     ) as HTMLSelectElement;

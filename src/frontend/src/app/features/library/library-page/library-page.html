@@ -39,7 +39,9 @@
         >
           {{ filtersOpen() ? 'Hide filters' : 'Advanced filters' }}
         </button>
-        <button type="button" class="button button--ghost" (click)="clearFilters()">Clear filters</button>
+        @if (hasActiveCriteria()) {
+          <button type="button" class="button button--ghost" (click)="clearFilters()">Clear filters</button>
+        }
       </div>
     </div>
 

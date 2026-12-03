@@ -122,6 +122,14 @@
   -webkit-box-orient: vertical;
 }
 
+.picker-insights__tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--color-muted);
+
+  &--selected { color: var(--color-success); }
+}
+
 .picker-insights__game--selected .picker-insights__name {
   font-size: 0.85rem;
 }
