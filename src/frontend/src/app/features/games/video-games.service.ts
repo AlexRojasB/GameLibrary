@@ -19,7 +19,7 @@ export class VideoGamesService {
       return this.library.browse({
         search, gameType: 'VideoGame', acquisitionStatuses: [], platformIds: [],
         genreIds: [], ratingMin: null, playerCount: null, interactionTypes: [],
-        gameStatuses: [], familyFriendlyOnly: false,
+        gameStatuses: [], familyFriendlyOnly: false, hidePickerExcluded: false,
       }, 'NameAsc');
     }
     return this.http.get<VideoGame[]>(`${environment.apiBaseUrl}/video-games`);

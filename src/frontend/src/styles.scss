@@ -120,6 +120,39 @@ a {
   color: var(--color-accent-strong);
 }
 
+// Password fields: the show/hide toggle sits inside the text box (GL-32).
+.auth-form__password-field {
+  position: relative;
+  margin-bottom: 0.75rem;
+
+  input {
+    width: 100%;
+    min-height: 2.75rem;
+    margin-bottom: 0;
+    padding-right: 3rem;
+  }
+
+  button {
+    position: absolute;
+    top: 0;
+    right: 0;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem;
+    border-color: transparent;
+    background: transparent;
+    color: var(--color-muted);
+
+    &:hover {
+      color: var(--color-accent-strong);
+    }
+
+    &:focus-visible {
+      outline-offset: -4px;
+    }
+  }
+}
+
 :focus-visible {
   outline: 3px solid color-mix(in srgb, var(--color-accent) 55%, transparent);
   outline-offset: 3px;

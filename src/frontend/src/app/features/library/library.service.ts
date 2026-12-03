@@ -41,6 +41,9 @@ function toParams(filters: LibraryFilterState, sort: LibrarySort): HttpParams {
   if (filters.familyFriendlyOnly) {
     params = params.set('familyFriendlyOnly', 'true');
   }
+  if (filters.hidePickerExcluded) {
+    params = params.set('hidePickerExcluded', 'true');
+  }
 
   params = appendAll(params, 'acquisitionStatuses', filters.acquisitionStatuses);
   params = appendAll(params, 'platformIds', filters.platformIds);

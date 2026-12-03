@@ -18,6 +18,7 @@ const emptyFilters: LibraryFilterState = {
   interactionTypes: [],
   gameStatuses: [],
   familyFriendlyOnly: false,
+  hidePickerExcluded: false,
 };
 
 const item: LibraryItem = {
@@ -96,6 +97,7 @@ describe('LibraryService', () => {
           interactionTypes: ['Cooperative'],
           gameStatuses: ['Playing', 'Completed'],
           familyFriendlyOnly: true,
+          hidePickerExcluded: true,
         },
         'RatingDesc',
       )
@@ -108,6 +110,7 @@ describe('LibraryService', () => {
     expect(req.request.params.get('playerCount')).toBe('2');
     expect(req.request.params.get('sort')).toBe('RatingDesc');
     expect(req.request.params.get('familyFriendlyOnly')).toBe('true');
+    expect(req.request.params.get('hidePickerExcluded')).toBe('true');
     expect(req.request.params.getAll('acquisitionStatuses')).toEqual(['Owned', 'Wishlist']);
     expect(req.request.params.getAll('platformIds')).toEqual(['p1', 'p2']);
     expect(req.request.params.getAll('genreIds')).toEqual(['g1']);
