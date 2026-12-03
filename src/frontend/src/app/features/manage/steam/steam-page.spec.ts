@@ -143,7 +143,7 @@ describe('SteamPage', () => {
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/status`).flush(linkedStatus());
     fixture.detectChanges();
 
-    clickButton('button.btn--danger');
+    clickButton('button.button--danger');
     fixture.detectChanges();
 
     const req = httpMock.expectOne(`${environment.apiBaseUrl}/steam/link`);
@@ -161,7 +161,7 @@ describe('SteamPage', () => {
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/status`).flush(linkedStatus());
     fixture.detectChanges();
 
-    const btn = button('.btn--primary');
+    const btn = button('.button--primary');
     expect(btn.textContent).toContain('Sync with Steam');
 
     btn.click();
@@ -182,7 +182,7 @@ describe('SteamPage', () => {
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/status`).flush(linkedStatus());
     fixture.detectChanges();
 
-    clickButton('.btn--primary');
+    clickButton('.button--primary');
     fixture.detectChanges();
 
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/preview`).flush({
@@ -215,7 +215,7 @@ describe('SteamPage', () => {
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/status`).flush(linkedStatus());
     fixture.detectChanges();
 
-    clickButton('.btn--primary');
+    clickButton('.button--primary');
     fixture.detectChanges();
 
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/preview`).flush({
@@ -233,28 +233,28 @@ describe('SteamPage', () => {
   it('select all follows partial and full selection and excludes already-imported candidates', () => {
     loadPreview();
 
-    expect(button('.btn--secondary').textContent).toContain('Select all');
+    expect(button('.button--secondary').textContent).toContain('Select all');
     checkboxesAll()[0].click();
     fixture.detectChanges();
-    expect(button('.btn--secondary').textContent).toContain('Select all');
+    expect(button('.button--secondary').textContent).toContain('Select all');
 
-    clickButton('.btn--secondary');
+    clickButton('.button--secondary');
     fixture.detectChanges();
     expect(checkboxesAll().map((cb) => cb.checked)).toEqual([true, true]);
-    expect(button('.btn--secondary').textContent).toContain('Deselect all');
+    expect(button('.button--secondary').textContent).toContain('Deselect all');
     expect(importButton().disabled).toBe(false);
 
     checkboxesAll()[1].click();
     fixture.detectChanges();
-    expect(button('.btn--secondary').textContent).toContain('Select all');
+    expect(button('.button--secondary').textContent).toContain('Select all');
     checkboxesAll()[1].click();
     fixture.detectChanges();
-    expect(button('.btn--secondary').textContent).toContain('Deselect all');
+    expect(button('.button--secondary').textContent).toContain('Deselect all');
 
-    clickButton('.btn--secondary');
+    clickButton('.button--secondary');
     fixture.detectChanges();
     expect(checkboxesAll().every((cb) => !cb.checked)).toBe(true);
-    expect(button('.btn--secondary').textContent).toContain('Select all');
+    expect(button('.button--secondary').textContent).toContain('Select all');
     expect(importButton().disabled).toBe(true);
     httpMock.expectNone(`${environment.apiBaseUrl}/steam/library/import`);
     httpMock.expectNone(`${environment.apiBaseUrl}/steam/library/preview`);
@@ -271,13 +271,13 @@ describe('SteamPage', () => {
     checkboxesAll()[0].click();
     fixture.componentInstance['onToggle'](440);
     fixture.componentInstance['onToggle'](999);
-    clickButton('.btn--secondary');
+    clickButton('.button--secondary');
     fixture.detectChanges();
 
     expect(checkboxesAll()[0].disabled).toBe(true);
     expect(checkboxesAll()[0].checked).toBe(false);
     expect(fixture.componentInstance['selected']().size).toBe(0);
-    expect(button('.btn--secondary').textContent).toContain('Select all');
+    expect(button('.button--secondary').textContent).toContain('Select all');
     expect(importButton().disabled).toBe(true);
     fixture.componentInstance['onImport']();
     httpMock.expectNone(`${environment.apiBaseUrl}/steam/library/import`);
@@ -291,15 +291,15 @@ describe('SteamPage', () => {
     showImported();
     checkboxesAll()[105].click();
     fixture.detectChanges();
-    expect(button('.btn--secondary').textContent).toContain('Select up to 100');
-    clickButton('.btn--secondary');
+    expect(button('.button--secondary').textContent).toContain('Select up to 100');
+    clickButton('.button--secondary');
     fixture.detectChanges();
     expect(fixture.componentInstance['selectedCount']()).toBe(100);
     expect(checkboxesAll()[105].checked).toBe(true);
     expect(checkboxesAll()[0].checked).toBe(false);
     expect(text()).toContain('100 selected');
     expect(text()).toContain('Select at most 100 games per import');
-    expect(button('.btn--secondary').textContent).toContain('Deselect all');
+    expect(button('.button--secondary').textContent).toContain('Deselect all');
     const unselected = checkboxesAll().findIndex((cb, i) => i > 0 && !cb.checked);
     expect(checkboxesAll()[unselected].disabled).toBe(true);
     fixture.componentInstance['onToggle'](candidates[unselected].steamAppId);
@@ -325,9 +325,9 @@ describe('SteamPage', () => {
     loadPreview(Array.from({ length: 101 }, (_, i) => ({
       steamAppId: i + 1, name: `Game ${i}`, playtimeForeverMinutes: null, alreadyImported: false,
     })));
-    clickButton('.btn--secondary'); fixture.detectChanges();
+    clickButton('.button--secondary'); fixture.detectChanges();
     expect(fixture.componentInstance['selectedCount']()).toBe(100);
-    clickButton('.btn--secondary'); fixture.detectChanges();
+    clickButton('.button--secondary'); fixture.detectChanges();
     expect(fixture.componentInstance['selectedCount']()).toBe(0);
     fixture.componentInstance['selected'].set(new Set(Array.from({ length: 101 }, (_, i) => i + 1)));
     fixture.detectChanges();
@@ -344,15 +344,15 @@ describe('SteamPage', () => {
     { state: 'NoVisibleGames', candidates: [] },
   ])('preview resets selection-derived state for $state with $candidates.length candidates', (response) => {
     loadPreview();
-    clickButton('.btn--secondary');
+    clickButton('.button--secondary');
     fixture.detectChanges();
     expect(fixture.componentInstance['allSelectableSelected']()).toBe(true);
 
-    clickButton('.steam-card__actions .btn--primary');
+    clickButton('.steam-card__actions .button--primary');
     fixture.detectChanges();
     expect(fixture.componentInstance['hasSelectedSelectable']()).toBe(false);
     expect(fixture.componentInstance['allSelectableSelected']()).toBe(false);
-    expect(button('.btn--secondary').disabled).toBe(true);
+    expect(button('.button--secondary').disabled).toBe(true);
     expect(checkboxesAll().every((cb) => !cb.checked && cb.disabled)).toBe(true);
     expect(importButton().disabled).toBe(true);
 
@@ -361,7 +361,7 @@ describe('SteamPage', () => {
     expect(fixture.componentInstance['hasSelectedSelectable']()).toBe(false);
     expect(fixture.componentInstance['allSelectableSelected']()).toBe(false);
     if (response.candidates.length > 0) {
-      expect(button('.btn--secondary').textContent).toContain('Select all');
+      expect(button('.button--secondary').textContent).toContain('Select all');
       expect(importButton().disabled).toBe(true);
       expect(checkboxesAll()[0].checked).toBe(false);
     } else {
@@ -371,7 +371,7 @@ describe('SteamPage', () => {
 
   it('guards duplicate previews and blocks import, selection and unlink while preview is pending', () => {
     loadPreview();
-    const previewButton = button('.steam-card__actions .btn--primary');
+    const previewButton = button('.steam-card__actions .button--primary');
     previewButton.click();
     previewButton.click();
     fixture.componentInstance['onPreview']();
@@ -383,7 +383,7 @@ describe('SteamPage', () => {
 
     expect(fixture.componentInstance['selected']().size).toBe(0);
     expect(previewButton.disabled).toBe(true);
-    expect(button('.btn--danger').disabled).toBe(true);
+    expect(button('.button--danger').disabled).toBe(true);
     httpMock.expectNone(`${environment.apiBaseUrl}/steam/library/import`);
     httpMock.expectNone(`${environment.apiBaseUrl}/steam/link`);
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/preview`).flush({
@@ -391,7 +391,7 @@ describe('SteamPage', () => {
     });
     fixture.detectChanges();
     expect(previewButton.disabled).toBe(false);
-    expect(button('.btn--danger').disabled).toBe(false);
+    expect(button('.button--danger').disabled).toBe(false);
   });
 
   it('no-visible-games state renders privacy text', () => {
@@ -399,7 +399,7 @@ describe('SteamPage', () => {
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/status`).flush(linkedStatus());
     fixture.detectChanges();
 
-    clickButton('.btn--primary');
+    clickButton('.button--primary');
     fixture.detectChanges();
 
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/preview`).flush({
@@ -418,7 +418,7 @@ describe('SteamPage', () => {
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/status`).flush(linkedStatus());
     fixture.detectChanges();
 
-    clickButton('.btn--primary');
+    clickButton('.button--primary');
     fixture.detectChanges();
 
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/preview`).flush({
@@ -457,7 +457,7 @@ describe('SteamPage', () => {
     expect(text()).toContain('Already imported: 1');
     expect(checkboxesAll().every((cb) => cb.disabled && !cb.checked)).toBe(true);
     expect(importButton().disabled).toBe(true);
-    expect(button('.btn--secondary').textContent).toContain('Select all');
+    expect(button('.button--secondary').textContent).toContain('Select all');
     expect(fixture.componentInstance['allSelectableSelected']()).toBe(false);
     fixture.componentInstance['onToggle'](570);
     fixture.componentInstance['onToggleAll']();
@@ -475,7 +475,7 @@ describe('SteamPage', () => {
       { steamAppId: 20, name: 'Invalid', playtimeForeverMinutes: null, alreadyImported: false },
       { steamAppId: 440, name: 'TF2', playtimeForeverMinutes: null, alreadyImported: true },
     ]);
-    clickButton('.btn--secondary');
+    clickButton('.button--secondary');
     fixture.detectChanges();
     importButton().click();
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/import`).flush({
@@ -488,13 +488,13 @@ describe('SteamPage', () => {
     expect(checkboxesAll().map((cb) => cb.disabled)).toEqual([true, true, false, false]);
     expect(checkboxesAll().every((cb) => !cb.checked)).toBe(true);
     expect(importButton().disabled).toBe(true);
-    expect(button('.btn--secondary').textContent).toContain('Select all');
+    expect(button('.button--secondary').textContent).toContain('Select all');
     expect(text()).toContain('Imported: 1');
     expect(text()).toContain('Already imported: 1');
     expect(text()).toContain('Unavailable: 1');
     expect(text()).toContain('Invalid: 1');
 
-    clickButton('.btn--secondary');
+    clickButton('.button--secondary');
     fixture.detectChanges();
     expect(checkboxesAll().map((cb) => cb.checked)).toEqual([false, false, true, true]);
     importButton().click();
@@ -517,7 +517,7 @@ describe('SteamPage', () => {
     fixture.detectChanges();
     expect(text()).toContain('Import Summary');
 
-    clickButton('.steam-card__actions .btn--primary');
+    clickButton('.steam-card__actions .button--primary');
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/preview`).flush({
       state: 'Success', message: null,
       candidates: [
@@ -531,7 +531,7 @@ describe('SteamPage', () => {
     expect(checkboxesAll().map((cb) => cb.disabled)).toEqual([false]);
     expect(checkboxesAll().every((cb) => !cb.checked)).toBe(true);
     expect(importButton().disabled).toBe(true);
-    expect(button('.btn--secondary').textContent).toContain('Select all');
+    expect(button('.button--secondary').textContent).toContain('Select all');
   });
 
   it('unlink clears preview, summary and selection-derived state and blocks overlapping actions', () => {
@@ -545,20 +545,20 @@ describe('SteamPage', () => {
     });
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/status`).flush(linkedStatus());
     fixture.detectChanges();
-    clickButton('.btn--secondary');
+    clickButton('.button--secondary');
     fixture.detectChanges();
     expect(fixture.componentInstance['allSelectableSelected']()).toBe(true);
 
-    clickButton('.btn--danger');
+    clickButton('.button--danger');
     fixture.componentInstance['onUnlink']();
     fixture.componentInstance['onPreview']();
     fixture.componentInstance['onImport']();
     fixture.componentInstance['onToggle'](730);
     fixture.componentInstance['onToggleAll']();
     fixture.detectChanges();
-    expect(button('.steam-card__actions .btn--primary').disabled).toBe(true);
+    expect(button('.steam-card__actions .button--primary').disabled).toBe(true);
     expect(importButton().disabled).toBe(true);
-    expect(button('.btn--secondary').disabled).toBe(true);
+    expect(button('.button--secondary').disabled).toBe(true);
     expect(checkboxesAll().every((cb) => cb.disabled)).toBe(true);
     expect([...fixture.componentInstance['selected']()]).toEqual([730]);
     httpMock.expectNone(`${environment.apiBaseUrl}/steam/library/preview`);
@@ -582,7 +582,7 @@ describe('SteamPage', () => {
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/status`).flush(linkedStatus());
     fixture.detectChanges();
 
-    clickButton('.btn--primary');
+    clickButton('.button--primary');
     fixture.detectChanges();
 
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/preview`).flush({
@@ -609,8 +609,8 @@ describe('SteamPage', () => {
     expect(importBtn.disabled).toBe(true);
     expect(checkboxesAll()[0].checked).toBe(true);
     expect(checkboxesAll()[0].disabled).toBe(true);
-    expect(button('.btn--secondary').disabled).toBe(true);
-    expect(button('.steam-card__actions .btn--primary').disabled).toBe(true);
+    expect(button('.button--secondary').disabled).toBe(true);
+    expect(button('.steam-card__actions .button--primary').disabled).toBe(true);
     httpMock.expectNone(`${environment.apiBaseUrl}/steam/library/preview`);
     httpMock.expectNone(`${environment.apiBaseUrl}/steam/link`);
 
@@ -630,7 +630,7 @@ describe('SteamPage', () => {
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/status`).flush(linkedStatus());
     fixture.detectChanges();
 
-    clickButton('.btn--primary');
+    clickButton('.button--primary');
     fixture.detectChanges();
 
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/preview`).flush({
@@ -656,7 +656,7 @@ describe('SteamPage', () => {
     expect(checkboxesAll()[0].checked).toBe(true);
     expect(checkboxesAll()[0].disabled).toBe(false);
     expect(importButton().disabled).toBe(false);
-    expect(button('.btn--secondary').textContent).toContain('Deselect all');
+    expect(button('.button--secondary').textContent).toContain('Deselect all');
 
     importButton().click();
     fixture.detectChanges();
@@ -672,9 +672,9 @@ describe('SteamPage', () => {
 
   it('preview errors release pending controls and allow an explicit retry', () => {
     loadPreview();
-    clickButton('.btn--secondary');
+    clickButton('.button--secondary');
     fixture.detectChanges();
-    clickButton('.steam-card__actions .btn--primary');
+    clickButton('.steam-card__actions .button--primary');
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/preview`).flush(
       { detail: 'Steam did not respond in time. Please try again.' },
       { status: 503, statusText: 'Service Unavailable' },
@@ -682,13 +682,13 @@ describe('SteamPage', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('Steam did not respond in time');
-    expect(button('.steam-card__actions .btn--primary').disabled).toBe(false);
-    expect(button('.btn--secondary').disabled).toBe(false);
-    expect(button('.btn--secondary').textContent).toContain('Select all');
+    expect(button('.steam-card__actions .button--primary').disabled).toBe(false);
+    expect(button('.button--secondary').disabled).toBe(false);
+    expect(button('.button--secondary').textContent).toContain('Select all');
     expect(importButton().disabled).toBe(true);
     expect(checkboxesAll().every((cb) => !cb.checked)).toBe(true);
 
-    clickButton('.steam-card__actions .btn--primary');
+    clickButton('.steam-card__actions .button--primary');
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/preview`).flush({
       state: 'NoVisibleGames', candidates: [], message: null,
     });
@@ -737,8 +737,8 @@ describe('SteamPage', () => {
     expect(text()).toContain('Playtime was updated for 2 games already in your library.');
     expect(checkboxesAll()).toHaveLength(0);
     expect(importButton().disabled).toBe(true);
-    expect(button('.btn--secondary').disabled).toBe(false);
-    clickButton('.btn--secondary');
+    expect(button('.button--secondary').disabled).toBe(false);
+    clickButton('.button--secondary');
     expect(fixture.componentInstance['selected']().size).toBe(0);
   });
 
@@ -747,7 +747,7 @@ describe('SteamPage', () => {
     showImported();
     expect(checkboxesAll()).toHaveLength(3);
 
-    clickButton('.steam-card__actions .btn--primary');
+    clickButton('.steam-card__actions .button--primary');
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/preview`).flush({
       state: 'Success', message: null,
       candidates: [
@@ -776,7 +776,7 @@ describe('SteamPage', () => {
     expect(text()).toContain('Include demos (1)');
     expect(text()).toContain('1 demo is hidden.');
     expect(text()).not.toContain('Starfall Trial');
-    clickButton('.steam-preview__header .btn--secondary');
+    clickButton('.steam-preview__header .button--secondary');
     fixture.detectChanges();
     expect([...fixture.componentInstance['selected']()]).toEqual([570]);
     fixture.componentInstance['onToggle'](10);
@@ -837,7 +837,7 @@ describe('SteamPage', () => {
     fixture.detectChanges();
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/status`).flush(linkedStatus());
     fixture.detectChanges();
-    clickButton('.steam-card__actions .btn--primary');
+    clickButton('.steam-card__actions .button--primary');
     httpMock.expectOne(`${environment.apiBaseUrl}/steam/library/preview`).flush({
       state: 'Success', candidates, message: null,
     });
@@ -863,7 +863,7 @@ describe('SteamPage', () => {
   }
 
   function importButton(): HTMLButtonElement {
-    const btns = (fixture.nativeElement as HTMLElement).querySelectorAll('.btn--primary');
+    const btns = (fixture.nativeElement as HTMLElement).querySelectorAll('.button--primary');
     return btns[btns.length - 1] as HTMLButtonElement;
   }
 

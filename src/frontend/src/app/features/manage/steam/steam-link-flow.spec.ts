@@ -211,10 +211,10 @@ describe('Steam v2 trusted tab flow', () => {
     const fixture = TestBed.createComponent(SteamPage); fixture.detectChanges();
     http.expectOne(`${environment.apiBaseUrl}/steam/status`).flush({ enabled: true, linked: true, linkAvailable: true, linkProtocolVersion: 2, importAvailable: true });
     await Promise.resolve(); fixture.detectChanges();
-    expect((fixture.nativeElement.querySelector('.btn--danger') as HTMLButtonElement).disabled).toBe(true);
+    expect((fixture.nativeElement.querySelector('.button--danger') as HTMLButtonElement).disabled).toBe(true);
     fixture.componentInstance['onUnlink'](); http.expectNone(`${environment.apiBaseUrl}/steam/link`);
     http.expectOne(root + 'review').flush({ code: 'LINK_OUTCOME_UNKNOWN' }, { status: 503, statusText: 'Unavailable' });
-    fixture.detectChanges(); expect((fixture.nativeElement.querySelector('.btn--danger') as HTMLButtonElement).disabled).toBe(false);
+    fixture.detectChanges(); expect((fixture.nativeElement.querySelector('.button--danger') as HTMLButtonElement).disabled).toBe(false);
   });
 });
 
