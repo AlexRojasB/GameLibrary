@@ -285,9 +285,11 @@ Use bottom navigation for primary destinations:
 - Home.
 - Library.
 - Pick (Random Picker, visually emphasized).
+- Play Log (added 2026-12-03 by owner decision in the UI/UX review, GL-35;
+  see spec 009).
 - Manage.
 
-The mobile bottom navigation contains exactly those four primary destinations. Do
+The mobile bottom navigation contains exactly those five primary destinations. Do
 not add VideoGames, BoardGames, Platforms, account, or logout as separate bottom-nav
 items.
 
@@ -320,7 +322,7 @@ Active mapping:
 - `/board-games` -> Manage active.
 - `/platforms` -> Manage active.
 
-Mobile account/logout access belongs to the application shell outside the four
+Mobile account/logout access belongs to the application shell outside the
 primary bottom-nav destinations. Use a compact account/menu control in the mobile
 shell/header. It must provide at minimum Logout. Do not add profile-management
 functionality unless it already exists.
@@ -1120,7 +1122,8 @@ tests.
 4. Account/logout remains accessible without dominating navigation.
 5. Raw authenticated User ID is not shown as normal Home/shell content.
 6. Mobile/PWA navigation uses a bottom navigation pattern with Home, Library, Pick,
-   and Manage as the exact primary destinations.
+   Play Log, and Manage as the exact primary destinations (Play Log added
+   2026-12-03, GL-35).
 7. `/manage` is a protected lightweight management hub with clear destinations to
    VideoGames, BoardGames, and Platforms.
 8. Mobile management destinations remain accessible without overcrowding the

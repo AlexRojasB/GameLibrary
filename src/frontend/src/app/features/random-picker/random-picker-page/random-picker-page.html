@@ -27,7 +27,9 @@
         >
           {{ filtersOpen() ? 'Hide filters' : 'Filter this pick' }}
         </button>
-        <button type="button" class="button button--ghost" (click)="clearFilters()" [disabled]="!ready()">Clear filters</button>
+        @if (hasActiveFilters()) {
+          <button type="button" class="button button--ghost" (click)="clearFilters()" [disabled]="!ready()">Clear filters</button>
+        }
       </div>
     </div>
 
@@ -85,7 +87,7 @@
           Game status
           <select multiple (change)="onGameStatuses($event)">
             @for (status of gameStatuses; track status) {
-              <option [value]="status" [selected]="filters().gameStatuses.includes(status)">{{ status }}</option>
+              <option [value]="status" [selected]="filters().gameStatuses.includes(status)">{{ status | gameStatusLabel }}</option>
             }
           </select>
         </label>
@@ -148,6 +150,12 @@
       <div class="random-picker__empty">
         <h2>No owned games match</h2>
         <p>No owned games match the current mode and filters. Modify or clear filters and try again.</p>
+        <div class="random-picker__empty-actions">
+          @if (hasActiveFilters()) {
+            <button type="button" class="button button--secondary" (click)="clearFilters()" [disabled]="!ready()">Clear all filters</button>
+          }
+          <a class="button button--ghost" routerLink="/library">Open Library</a>
+        </div>
       </div>
     } @else if (currentState() === 'ALL_ALREADY_SHOWN') {
       <div class="random-picker__empty">
@@ -155,24 +163,37 @@
         <p>Every owned game matching the current mode and filters has already appeared in this round.</p>
         <button type="button" class="button button--secondary" (click)="resetShownHistory()">Start over</button>
       </div>
+    } @else if (reel(); as spin) {
+      <app-picker-reel [pool]="spin.pool" [result]="spin.result" (landed)="onReelLanded()" />
     } @else if (currentResult(); as result) {
       <article class="random-picker-card random-picker-card--current" aria-label="Current pick">
       <app-cover-image class="random-picker-card__cover" imageClass="random-picker-card__cover"
-        [coverImageUrl]="result.coverImageUrl" [coverUploadId]="result.coverUploadId" [alt]="result.name + ' cover'" />
+        [coverImageUrl]="result.coverImageUrl" [coverUploadId]="result.coverUploadId" [alt]="result.name + ' cover'" [name]="result.name" />
+      <div class="random-picker-card__title-row">
+        <h2>{{ result.name }}</h2>
+        <span class="game-type-chip">{{ result.gameType === 'VideoGame' ? 'Video game' : 'Board game' }}</span>
+      </div>
+      <!-- Skip stays the first control right under the name so it never moves between suggestions (GL-29).
+           Select Game sits beside it as the one primary action (GL-33). -->
+      <div class="random-picker-card__round-actions">
+        <button type="button" class="random-picker__skip button button--secondary" (click)="skip()"
+          [disabled]="loading() || selectionPending()">
+          {{ loading() ? 'Picking...' : 'Skip' }}
+        </button>
+        <button type="button" class="random-picker__select button button--primary" (click)="selectGame(result)"
+          [disabled]="selectionPending() || loading()">
+          {{ selectionPending() ? 'Selecting...' : 'Select Game' }}
+        </button>
+        <button type="button" class="button button--tertiary random-picker__start-over" (click)="resetShownHistory()"
+          [disabled]="loading() || selectionPending()">Start over</button>
+      </div>
+      @if (selectionError()) {
+        <div class="random-picker-card__selection-error">
+          <p class="random-picker-card__error" role="alert">{{ selectionError() }}</p>
+          <button type="button" class="button button--secondary" (click)="reloadRound()">Reload round</button>
+        </div>
+      }
       <div class="random-picker-card__body">
-        <div class="random-picker-card__title-row">
-          <h2>{{ result.name }}</h2>
-          <span class="game-type-chip">{{ result.gameType === 'VideoGame' ? 'Video game' : 'Board game' }}</span>
-        </div>
-        <!-- Skip sits right under the name so it never moves between suggestions (GL-29). -->
-        <div class="random-picker-card__round-actions">
-          <button type="button" class="random-picker__skip button button--primary" (click)="skip()"
-            [disabled]="loading() || selectionPending()">
-            {{ loading() ? 'Picking...' : 'Skip' }}
-          </button>
-          <button type="button" class="button button--ghost" (click)="resetShownHistory()"
-            [disabled]="loading() || selectionPending()">Start over</button>
-        </div>
         @if (result.isFamilyFriendly) {
           <span class="game-type-chip family-friendly-chip">Family friendly</span>
         }
@@ -187,7 +208,7 @@
             <p>Genres: {{ genreNames(result) }}</p>
           }
           @if (result.gameStatus !== null) {
-            <p>Status: {{ result.gameStatus }}</p>
+            <p>Status: {{ result.gameStatus | gameStatusLabel }}</p>
           }
           @if (result.progressPercentage !== null) {
             <p>Progress: {{ result.progressPercentage }}%</p>
@@ -208,16 +229,8 @@
           <p>Notes: {{ result.notes }}</p>
         }
         <div class="random-picker-card__actions">
-          <button type="button" class="button button--primary" (click)="selectGame(result)"
-            [disabled]="selectionPending() || loading()">
-            {{ selectionPending() ? 'Selecting...' : 'Select Game' }}
-          </button>
-          <button type="button" class="button button--secondary" (click)="edit(result)">Edit</button>
+          <button type="button" class="button button--ghost" (click)="edit(result)">Edit</button>
         </div>
-        @if (selectionError()) {
-          <p class="random-picker-card__error" role="alert">{{ selectionError() }}</p>
-          <button type="button" class="button button--secondary" (click)="reloadRound()">Reload round</button>
-        }
       </div>
       </article>
     } @else {

@@ -11,6 +11,7 @@ import { Platform } from '../../platforms/platform';
 import { PlatformsService } from '../../platforms/platforms.service';
 
 import { Genre } from '../genres';
+import { GameStatusLabelPipe } from '../game-status';
 import { GenresService } from '../genres.service';
 import { VideoGame, VideoGameInput } from '../video-game';
 import { VideoGamesService } from '../video-games.service';
@@ -23,7 +24,7 @@ import { libraryGameSteamPlaytime } from '../steam-playtime';
 
 @Component({
   selector: 'app-video-games-list',
-  imports: [RouterLink, VideoGameForm, CoverImage, BackButton],
+  imports: [RouterLink, VideoGameForm, CoverImage, BackButton, GameStatusLabelPipe],
   providers: [CoverSave],
   templateUrl: './video-games-list.html',
   styleUrl: './video-games-list.scss',

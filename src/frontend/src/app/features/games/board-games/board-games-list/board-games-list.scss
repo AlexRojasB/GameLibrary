@@ -36,7 +36,7 @@
 
   &__list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
     gap: 1rem;
     margin: 0;
     padding: 0;
@@ -100,6 +100,11 @@
     flex-wrap: wrap;
     gap: 0.5rem;
     align-items: flex-start;
+
+    // GL-34: keep Delete away from Edit.
+    .button--danger {
+      margin-left: auto;
+    }
   }
 
   &__empty {
@@ -160,6 +165,48 @@
 
 @media (max-width: 640px) {
   .board-games {
+    // GL-34: phones get a compact row per game (small cover beside the details).
+    &__list {
+      grid-template-columns: 1fr;
+      gap: 0.75rem;
+    }
+
+    &__item {
+      display: grid;
+      grid-template-columns: 4.5rem 1fr;
+      gap: 0.6rem 0.75rem;
+      min-height: 0;
+      padding: 0.75rem;
+    }
+
+    &__item-cover {
+      align-self: start;
+      margin: 0;
+      border-radius: 0.6rem;
+    }
+
+    &__item-info {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.2rem 0.4rem;
+      font-size: 0.92rem;
+
+      strong {
+        flex-basis: 100%;
+        font-size: 1rem;
+      }
+      // Plain details read as one line: "Playing · Rating: 5 · Nintendo Switch".
+      > span:not([class]) + span:not([class])::before,
+      > span:not([class]) + .steam-playtime::before {
+        content: '· ';
+      }
+    }
+
+    &__item-actions {
+      grid-column: 1 / -1;
+    }
+
     &__toolbar {
       align-items: stretch;
       flex-direction: column;

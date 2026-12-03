@@ -18,6 +18,14 @@
         Duration minutes <span>(optional)</span>
         <input type="number" min="1" step="1" formControlName="durationMinutes" placeholder="90" />
       </label>
+      <div class="log-play-dialog__presets" role="group" aria-label="Quick durations">
+        @for (preset of durationPresets; track preset.minutes) {
+          <button type="button" class="log-play-dialog__preset"
+            [class.is-active]="form.controls.durationMinutes.value === preset.minutes"
+            [attr.aria-pressed]="form.controls.durationMinutes.value === preset.minutes"
+            (click)="setDuration(preset.minutes)">{{ preset.label }}</button>
+        }
+      </div>
 
       @if (validationError()) {
         <p class="log-play-dialog__error" role="alert">{{ validationError() }}</p>

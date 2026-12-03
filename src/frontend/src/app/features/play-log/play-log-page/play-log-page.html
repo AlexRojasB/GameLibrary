@@ -22,13 +22,13 @@
       @for (entry of entries(); track entry.id) {
         <li class="play-log-card">
           <app-cover-image class="play-log-card__cover" imageClass="play-log-card__cover"
-            [coverImageUrl]="entry.coverImageUrl" [coverUploadId]="entry.coverUploadId" [alt]="entry.gameName + ' cover'" />
+            [coverImageUrl]="entry.coverImageUrl" [coverUploadId]="entry.coverUploadId" [alt]="entry.gameName + ' cover'" [name]="entry.gameName" />
           <div class="play-log-card__body">
             <div class="play-log-card__title-row">
               <h2>{{ entry.gameName }}</h2>
               <span class="game-type-chip">{{ entry.gameType === 'VideoGame' ? 'Video game' : 'Board game' }}</span>
             </div>
-            <p class="play-log-card__time">Played {{ entry.playedAt | date: 'medium' }}</p>
+            <p class="play-log-card__time">Played {{ entry.playedAt | date: 'MMM d, y · h:mm a' }}</p>
             @if (durationLabel(entry)) {
               <p class="play-log-card__duration">Duration: {{ durationLabel(entry) }}</p>
             }
