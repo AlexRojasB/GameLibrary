@@ -283,6 +283,103 @@ public sealed class SteamClient : ISteamClient
         return result;
     }
 
+    // Same fixed store service as spec 034, asking for assets (spec 037). No key.
+    internal static Uri BuildStoreArtUri(IReadOnlyList<uint> appIds)
+    {
+        var input = new
+        {
+            ids = appIds.Select(appId => new { appid = appId }),
+            context = new { language = "english", country_code = "US" },
+            data_request = new { include_assets = true },
+        };
+        return new($"{StoreBrowseItemsUrl}?input_json={Uri.EscapeDataString(JsonSerializer.Serialize(input))}");
+    }
+
+    public async Task<IReadOnlyDictionary<uint, SteamStoreArt>> GetStoreArtAsync(IReadOnlyList<uint> appIds, CancellationToken ct)
+    {
+        if (appIds.Count == 0 || appIds.Count > 100 || appIds.Any(id => id < 1)) throw new ArgumentOutOfRangeException(nameof(appIds));
+        try
+        {
+            using var response = await _http.GetAsync(BuildStoreArtUri(appIds), HttpCompletionOption.ResponseHeadersRead, ct);
+            if (response.StatusCode != HttpStatusCode.OK)
+            {
+                _logger.LogInformation("Steam store artwork lookup returned status {StatusCode}.", (int)response.StatusCode);
+                return new Dictionary<uint, SteamStoreArt>();
+            }
+            if (response.Content.Headers.ContentLength > MaxStoreItemsBytes) return new Dictionary<uint, SteamStoreArt>();
+
+            var bytes = await response.Content.ReadAsByteArrayAsync(ct);
+            if (bytes.Length > MaxStoreItemsBytes) return new Dictionary<uint, SteamStoreArt>();
+            return ParseStoreArt(bytes);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return new Dictionary<uint, SteamStoreArt>();
+        }
+        catch (HttpRequestException)
+        {
+            return new Dictionary<uint, SteamStoreArt>();
+        }
+    }
+
+    // {"response":{"store_items":[{"appid":N,"success":1,"related_items":{"parent_appid":P},
+    //   "assets":{"asset_url_format":"steam/apps/N/[hash/]${FILENAME}?t=T",
+    //   "library_capsule_2x":"library_600x900_2x.jpg","library_capsule":"...","header":"header.jpg"}}]}}
+    // Items Steam did not find, malformed fields and URLs outside the app's own asset path
+    // are dropped; a malformed payload yields nothing (the caller falls back to fixed URLs).
+    internal static IReadOnlyDictionary<uint, SteamStoreArt> ParseStoreArt(ReadOnlySpan<byte> json)
+    {
+        var result = new Dictionary<uint, SteamStoreArt>();
+        try
+        {
+            using var document = JsonDocument.Parse(json.ToArray());
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("response", out var body)
+                || body.ValueKind != JsonValueKind.Object
+                || !body.TryGetProperty("store_items", out var items)
+                || items.ValueKind != JsonValueKind.Array)
+                return result;
+
+            foreach (var item in items.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object
+                    || !item.TryGetProperty("appid", out var appIdElement) || !appIdElement.TryGetUInt32(out var appId) || appId < 1
+                    || !item.TryGetProperty("success", out var success) || !success.TryGetInt32(out var successCode) || successCode != 1)
+                    continue;
+
+                string? portrait = null, header = null;
+                if (item.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Object)
+                {
+                    var format = StringProperty(assets, "asset_url_format");
+                    portrait = SteamCoverArt.FromStoreAsset(appId, format, StringProperty(assets, "library_capsule_2x"))
+                        ?? SteamCoverArt.FromStoreAsset(appId, format, StringProperty(assets, "library_capsule"));
+                    header = SteamCoverArt.FromStoreAsset(appId, format, StringProperty(assets, "header"));
+                }
+
+                uint? parent = null;
+                if (item.TryGetProperty("related_items", out var related) && related.ValueKind == JsonValueKind.Object
+                    && related.TryGetProperty("parent_appid", out var parentElement)
+                    && parentElement.TryGetUInt32(out var parentId) && parentId >= 1 && parentId != appId)
+                    parent = parentId;
+
+                if (portrait is not null || header is not null || parent is not null)
+                    result[appId] = new SteamStoreArt(portrait, header, parent);
+            }
+        }
+        catch (JsonException)
+        {
+            result.Clear();
+        }
+        catch (InvalidOperationException)
+        {
+            result.Clear();
+        }
+        return result;
+
+        static string? StringProperty(JsonElement element, string name) =>
+            element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    }
+
     public async Task<IReadOnlyList<SteamOwnedGame>> GetOwnedGamesAsync(SteamOwnedGamesQuery query, CancellationToken ct)
     {
         var options = _options.CurrentValue;

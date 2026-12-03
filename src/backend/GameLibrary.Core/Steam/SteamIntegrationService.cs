@@ -407,8 +407,10 @@ public class SteamIntegrationService
             .ToList();
     }
 
-    // Prefers the portrait library capsule, then header.jpg. Unknown results (timeouts,
-    // provider errors, budget exhausted) are left out so a later sync can try again.
+    // Spec 037 order for each AppID: the store service's exact portrait, then its header;
+    // then the fixed AppID URLs (spec 029, checked with HEAD); then the same for the parent
+    // full game of a demo/playtest. Unknown results (timeouts, provider errors, budget
+    // exhausted) are left out so a later sync can try again.
     private async Task<IReadOnlyDictionary<uint, string>> ResolveSteamCoversAsync(
         IEnumerable<uint> appIds, CancellationToken ct)
     {
@@ -420,13 +422,24 @@ public class SteamIntegrationService
         budget.CancelAfter(CoverLookupBudget);
         try
         {
-            await Parallel.ForEachAsync(lookups,
-                new ParallelOptions { MaxDegreeOfParallelism = CoverLookupParallelism, CancellationToken = budget.Token },
-                async (appId, token) =>
+            var storeArt = await GetStoreArtAsync(lookups, budget.Token);
+            await ResolveOwnCoversAsync(lookups, storeArt, covers, budget.Token);
+
+            var parents = lookups
+                .Where(appId => !covers.ContainsKey(appId)
+                    && storeArt.TryGetValue(appId, out var art) && art.ParentAppId is { } parent && parent != appId)
+                .ToDictionary(appId => appId, appId => storeArt[appId].ParentAppId!.Value);
+            if (parents.Count > 0)
+            {
+                var parentIds = parents.Values.Distinct().ToList();
+                var parentArt = await GetStoreArtAsync(parentIds, budget.Token);
+                var parentCovers = new ConcurrentDictionary<uint, string>();
+                await ResolveOwnCoversAsync(parentIds, parentArt, parentCovers, budget.Token);
+                foreach (var (appId, parent) in parents)
                 {
-                    var cover = await ResolveSteamCoverAsync(appId, token);
-                    if (cover is not null) covers[appId] = cover;
-                });
+                    if (parentCovers.TryGetValue(parent, out var cover)) covers[appId] = cover;
+                }
+            }
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -436,7 +449,37 @@ public class SteamIntegrationService
         return covers;
     }
 
-    private async Task<string?> ResolveSteamCoverAsync(uint appId, CancellationToken ct)
+    private async Task<IReadOnlyDictionary<uint, SteamStoreArt>> GetStoreArtAsync(
+        IReadOnlyList<uint> appIds, CancellationToken ct)
+    {
+        var art = await _steam.GetStoreArtAsync(appIds, ct);
+        return art.Where(pair => appIds.Contains(pair.Key)).ToDictionary();
+    }
+
+    private async Task ResolveOwnCoversAsync(
+        IReadOnlyList<uint> appIds,
+        IReadOnlyDictionary<uint, SteamStoreArt> storeArt,
+        ConcurrentDictionary<uint, string> covers,
+        CancellationToken ct)
+    {
+        var unresolved = new List<uint>();
+        foreach (var appId in appIds)
+        {
+            var exact = storeArt.TryGetValue(appId, out var art) ? art.PortraitUrl ?? art.HeaderUrl : null;
+            if (exact is not null) covers[appId] = exact;
+            else unresolved.Add(appId);
+        }
+
+        await Parallel.ForEachAsync(unresolved,
+            new ParallelOptions { MaxDegreeOfParallelism = CoverLookupParallelism, CancellationToken = ct },
+            async (appId, token) =>
+            {
+                var cover = await ResolveFixedSteamCoverAsync(appId, token);
+                if (cover is not null) covers[appId] = cover;
+            });
+    }
+
+    private async Task<string?> ResolveFixedSteamCoverAsync(uint appId, CancellationToken ct)
     {
         var portrait = SteamCoverArt.PortraitUrl(appId);
         var hasPortrait = await _steam.SteamArtExistsAsync(portrait, ct);

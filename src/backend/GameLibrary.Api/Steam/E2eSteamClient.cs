@@ -30,6 +30,9 @@ public sealed class E2eSteamClient : ISteamClient
     // E2E never contacts Steam; imported fixtures keep the no-artwork behavior.
     public Task<bool?> SteamArtExistsAsync(string steamArtUrl, CancellationToken ct) => Task.FromResult<bool?>(false);
 
+    public Task<IReadOnlyDictionary<uint, SteamStoreArt>> GetStoreArtAsync(IReadOnlyList<uint> appIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<uint, SteamStoreArt>>(new Dictionary<uint, SteamStoreArt>());
+
     // E2E never contacts the Steam store; fixtures get a fixed, mapped genre set.
     public Task<IReadOnlyList<SteamStoreGenre>?> GetStoreGenresAsync(uint appId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<SteamStoreGenre>?>(appId switch
