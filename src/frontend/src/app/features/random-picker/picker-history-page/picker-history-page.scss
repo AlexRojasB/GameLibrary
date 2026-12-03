@@ -2,6 +2,12 @@
   max-width: 64rem;
 }
 
+.picker-history__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .picker-history__state,
 .picker-history__round {
   padding: 1rem;

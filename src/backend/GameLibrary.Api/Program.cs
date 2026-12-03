@@ -32,6 +32,7 @@ builder.Services.AddScoped<VideoGameService>();
 builder.Services.AddScoped<BoardGameService>();
 builder.Services.AddScoped<RandomPickerService>();
 builder.Services.AddScoped<PickerRoundService>();
+builder.Services.AddScoped<PickerStatsService>();
 builder.Services.AddScoped<CurrentlyPlayingService>();
 builder.Services.AddScoped<PlayLogService>();
 builder.Services.AddScoped<CoverImageSearchService>();

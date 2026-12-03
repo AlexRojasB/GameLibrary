@@ -3,6 +3,17 @@ Product Specification v0.7 --- Game Library
 Status: Approved
 Version: 0.7
 
+GL-22 owner-requested delivery — Picker statistics (2026-12-03):
+A read-only Stats screen, reachable from the Picker and from History, shows
+all-time aggregates of Picker history for the signed-in Library: rounds (decided,
+started over, in progress), suggestions, skip rate (skipped out of skipped plus
+selected; cleared suggestions and leaving are never rejections), average attempts
+per decision, first-pick acceptance, and the top five most suggested, most skipped
+and most selected games. Deleted games keep their stored name marked Removed from
+library. Nothing new is stored. No date ranges, per-mode breakdown, charts, export
+or Clear history. This lifts "statistics remain unauthorized" for Picker history
+only. See specs/035-picker-stats/spec.md.
+
 GL-16 owner-approved delivery — persistent Picker history (2026-12-03):
 Every Picker round is recorded: its mode, start/end date, numbered suggestions
 (attempts) and how each ended. Another is renamed Skip: an explicit rejection that

@@ -290,9 +290,11 @@ its filters. Filter changes preserve that round's history/shown IDs and clear it
 displayed proposal/outcome as before. The backend remains authoritative for draws,
 ownership and fresh eligibility. Stale/deleted proposals cannot be selected on
 recovery. Closed rounds are archived as Picker history under spec 032 (rounds,
-suggestions, explicit Skip, Select Game closes the round). Statistics, play sessions
-and completion workflows remain unauthorized.
-See specs/015-persistent-picker-round/spec.md and specs/032-picker-history/spec.md.
+suggestions, explicit Skip, Select Game closes the round). Read-only Picker stats
+over that history are defined by spec 035. Play sessions and completion workflows
+remain unauthorized.
+See specs/015-persistent-picker-round/spec.md, specs/032-picker-history/spec.md and
+specs/035-picker-stats/spec.md.
 
 The backend is authoritative for:
 
