@@ -105,6 +105,13 @@
     line-height: 1;
   }
 
+  // GL-37: live count under the title, visible on phones too.
+  &__count {
+    color: var(--color-ink);
+    font-size: 0.9rem;
+    font-weight: 800;
+  }
+
   &--pick {
     background:
       radial-gradient(circle at top right, color-mix(in srgb, var(--color-accent) 20%, transparent), transparent 16rem),

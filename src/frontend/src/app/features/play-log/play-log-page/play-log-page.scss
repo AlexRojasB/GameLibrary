@@ -52,7 +52,7 @@
   align-items: flex-start;
   justify-content: space-between;
 
-  h2 {
+  h3 {
     margin: 0;
     font-size: 1.1rem;
   }
@@ -99,4 +99,28 @@
   .play-log-card__title-row {
     flex-direction: column;
   }
+}
+
+// GL-39: one section per local day, newest first.
+.play-log__day {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.play-log__day-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0.5rem 0 0;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--color-line);
+  font-size: 1rem;
+  font-weight: 900;
+}
+
+.play-log__day-count {
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
 }

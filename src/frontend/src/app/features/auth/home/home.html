@@ -50,16 +50,25 @@
         <a class="home-card" routerLink="/library">
           <span>Library</span>
           <h2>Browse the shelf</h2>
+          @if (counts(); as c) {
+            <strong class="home-card__count"><app-count-up [value]="c.games" /> {{ c.games === 1 ? 'game' : 'games' }}</strong>
+          }
           <p>Search and filter the collection before deciding what fits tonight.</p>
         </a>
         <a class="home-card" routerLink="/manage">
           <span>Manage</span>
           <h2>Add or edit games</h2>
+          @if (counts(); as c) {
+            <strong class="home-card__count"><app-count-up [value]="c.videoGames" /> video · <app-count-up [value]="c.boardGames" /> board</strong>
+          }
           <p>Maintain video games, board games, and platforms.</p>
         </a>
         <a class="home-card" routerLink="/play-log">
           <span>Play Log</span>
           <h2>Review recent plays</h2>
+          @if (counts(); as c) {
+            <strong class="home-card__count"><app-count-up [value]="c.plays" /> {{ c.plays === 1 ? 'play' : 'plays' }} logged</strong>
+          }
           <p>See the games you manually logged after playing.</p>
         </a>
       </div>

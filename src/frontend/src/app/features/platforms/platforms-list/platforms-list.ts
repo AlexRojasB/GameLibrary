@@ -2,16 +2,18 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { BackButton } from '../../../shared/back-button/back-button';
+import { ItemMenu } from '../../../shared/item-menu/item-menu';
 
 import { AuthService } from '../../../core/auth/auth.service';
 
 import { Platform } from '../platform';
 import { PlatformForm } from '../platform-form/platform-form';
 import { PlatformsService } from '../platforms.service';
+import { SkeletonList } from '../../../shared/skeleton-list/skeleton-list';
 
 @Component({
   selector: 'app-platforms-list',
-  imports: [BackButton, PlatformForm],
+  imports: [BackButton, PlatformForm, ItemMenu, SkeletonList],
   templateUrl: './platforms-list.html',
   styleUrl: './platforms-list.scss',
 })

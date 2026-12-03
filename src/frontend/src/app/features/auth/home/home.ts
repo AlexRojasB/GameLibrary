@@ -8,7 +8,9 @@ import { environment } from '../../../../environments/environment';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { CurrentlyPlaying, CurrentlyPlayingItem, CurrentlyPlayingService } from '../../currently-playing/currently-playing.service';
+import { CountUp } from '../../../shared/count-up/count-up';
 import { CoverImage } from '../../games/cover-image/cover-image';
+import { ShelfCountsService } from '../../library/shelf-counts.service';
 import { CreatePlayLogEntryRequest } from '../../play-log/play-log';
 import { LogPlayDialog } from '../../play-log/log-play-dialog/log-play-dialog';
 import { PlayLogService } from '../../play-log/play-log.service';
@@ -17,7 +19,7 @@ type MeState = 'loading' | 'ok' | 'expired' | 'error';
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, CoverImage, LogPlayDialog],
+  imports: [RouterLink, CoverImage, LogPlayDialog, CountUp],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
@@ -29,6 +31,8 @@ export class Home {
   private readonly auth = inject(AuthService);
   private readonly selections = inject(CurrentlyPlayingService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly shelfCounts = inject(ShelfCountsService);
+  protected readonly counts = this.shelfCounts.counts;
 
   protected readonly meState = signal<MeState>('loading');
   protected readonly currentlyPlaying = signal<CurrentlyPlaying>({ videoGame: null, boardGame: null });
@@ -52,6 +56,7 @@ export class Home {
       if (this.auth.isAuthenticated()) this.loadProfile();
     });
     this.loadProfile();
+    this.shelfCounts.load();
   }
 
   protected logPlayTime(item: CurrentlyPlayingItem): void {

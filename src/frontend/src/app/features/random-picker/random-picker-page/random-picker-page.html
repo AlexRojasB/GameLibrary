@@ -146,6 +146,10 @@
       <p role="status">The saved proposal is no longer eligible. Pick another game; previous picks remain read-only.</p>
     }
 
+    @if (currentResult() && (reel() || trackItems().length > 0)) {
+      <app-picker-reel class="random-picker__track" [items]="trackItems()" [spin]="reel()" (landed)="onReelLanded()" />
+    }
+
     @if (currentState() === 'NO_CANDIDATES') {
       <div class="random-picker__empty">
         <h2>No owned games match</h2>
@@ -163,8 +167,8 @@
         <p>Every owned game matching the current mode and filters has already appeared in this round.</p>
         <button type="button" class="button button--secondary" (click)="resetShownHistory()">Start over</button>
       </div>
-    } @else if (reel(); as spin) {
-      <app-picker-reel [pool]="spin.pool" [result]="spin.result" [trail]="spin.trail" (landed)="onReelLanded()" />
+    } @else if (reel()) {
+      <!-- The round track above reveals the new game; the card follows once it lands. -->
     } @else if (currentResult(); as result) {
       <article class="random-picker-card random-picker-card--current" [class.is-skipping]="skipping()" aria-label="Current pick">
       <app-cover-image class="random-picker-card__cover" imageClass="random-picker-card__cover"

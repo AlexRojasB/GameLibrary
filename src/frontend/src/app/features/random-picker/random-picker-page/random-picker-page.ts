@@ -24,7 +24,7 @@ import {
   RandomPickerState,
 } from '../random-picker';
 import { PickerInsights } from '../picker-insights/picker-insights';
-import { PickerReel, ReelCover, reelMotionAllowed } from '../picker-reel/picker-reel';
+import { PickerReel, ReelCover, ReelSpin, reelMotionAllowed } from '../picker-reel/picker-reel';
 import { LibraryService } from '../../library/library.service';
 import type { LibraryItem } from '../../library/library';
 import { PickerRoundService } from '../picker-round.service';
@@ -78,10 +78,18 @@ export class RandomPickerPage {
   private readonly library = inject(LibraryService);
   // GL-36: covers the roulette spins past; loaded once, only where motion is allowed.
   private readonly reelPool = signal<LibraryItem[]>([]);
-  protected readonly reel = signal<{ pool: ReelCover[]; result: ReelCover; trail: ReelCover[] } | null>(null);
+  protected readonly reel = signal<ReelSpin | null>(null);
   protected readonly skipping = signal(false);
   protected readonly filterSummary = computed(() => filterSummary(this.mode(), this.filters()));
   protected readonly hasActiveFilters = computed(() => activeFilterCount(this.mode(), this.filters()) > 0);
+  /** Games shown in this round, oldest first; while a spin runs, its result is not on the track yet. */
+  protected readonly trackItems = computed(() => {
+    const spinning = this.reel()?.result.key ?? null;
+    return [...this.visibleHistory()]
+      .reverse()
+      .filter((item) => item.gameId !== spinning)
+      .map((item): ReelCover => ({ key: item.gameId, name: item.name, coverImageUrl: item.coverImageUrl, coverUploadId: item.coverUploadId }));
+  });
   protected readonly historyItems = computed(() => {
     const current = this.currentResult();
     if (current === null) {
@@ -293,7 +301,8 @@ export class RandomPickerPage {
         if (this.revealNextResult && round.result) {
           this.revealNextResult = false;
           this.startReel(round.result);
-          if (this.reel() === null) afterNextRender(() => this.revealCurrentPick(), { injector: this.injector });
+          // Keep the round track in view while it spins, and the new card once it is shown.
+          afterNextRender(() => this.revealCurrentPick(), { injector: this.injector });
         }
       },
       error: (error: HttpErrorResponse) => {
@@ -329,12 +338,7 @@ export class RandomPickerPage {
       .map((item): ReelCover => ({ key: item.id, name: item.name, coverImageUrl: item.coverImageUrl, coverUploadId: item.coverUploadId }));
     const target: ReelCover = { key: result.gameId, name: result.name, coverImageUrl: result.coverImageUrl, coverUploadId: result.coverUploadId };
     if (pool.filter((cover) => cover.key !== target.key).length < 2) return;
-    // History is newest first; the reel wants the games already shown this round oldest first.
-    const trail = this.visibleHistory()
-      .filter((item) => item.gameId !== result.gameId)
-      .map((item): ReelCover => ({ key: item.gameId, name: item.name, coverImageUrl: item.coverImageUrl, coverUploadId: item.coverUploadId }))
-      .reverse();
-    this.reel.set({ pool, result: target, trail });
+    this.reel.set({ pool, result: target });
   }
 
   private loadReelPool(): void {
@@ -346,14 +350,20 @@ export class RandomPickerPage {
 
   // GL-33: after Pick or Skip, make sure the name and Select Game are on screen (phones).
   private revealCurrentPick(): void {
-    const card = this.host.nativeElement.querySelector<HTMLElement>('.random-picker-card--current');
-    if (!card || typeof card.scrollIntoView !== 'function') return;
-    // Visible enough when the Skip / Select Game row clears the fixed bottom navigation.
-    const actions = card.querySelector<HTMLElement>('.random-picker-card__round-actions') ?? card;
-    const rect = actions.getBoundingClientRect();
-    if (rect.top >= 0 && rect.bottom <= window.innerHeight - 88) return;
+    const host = this.host.nativeElement;
+    const track = host.querySelector<HTMLElement>('.random-picker__track');
+    const card = host.querySelector<HTMLElement>('.random-picker-card--current');
+    const target = track ?? card;
+    if (!target || typeof target.scrollIntoView !== 'function') return;
+    // Visible enough when the round track is on screen and the Skip / Select Game row clears
+    // the fixed bottom navigation.
+    const trackVisible = !track || track.getBoundingClientRect().top >= 0;
+    const actions = card?.querySelector<HTMLElement>('.random-picker-card__round-actions') ?? null;
+    const actionsVisible = !actions || (actions.getBoundingClientRect().top >= 0
+      && actions.getBoundingClientRect().bottom <= window.innerHeight - 88);
+    if (trackVisible && actionsVisible) return;
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    card.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+    target.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
   }
 
   private saveFilters(): void {

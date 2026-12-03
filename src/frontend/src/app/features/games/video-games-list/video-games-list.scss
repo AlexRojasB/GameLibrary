@@ -101,8 +101,8 @@
     gap: 0.5rem;
     align-items: flex-start;
 
-    // GL-34: keep Delete away from Edit.
-    .button--danger {
+    // GL-34: Delete lives in the "More actions" menu, away from Edit.
+    app-item-menu {
       margin-left: auto;
     }
   }
