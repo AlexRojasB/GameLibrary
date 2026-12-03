@@ -229,7 +229,7 @@ a {
   white-space: nowrap;
 }
 
-// Micro-interactions and page transitions; nothing moves under reduced motion.
+// Micro-interactions; nothing moves under reduced motion.
 @media (prefers-reduced-motion: no-preference) {
   button,
   .button {
@@ -238,18 +238,5 @@ a {
     &:active:not(:disabled) {
       transform: scale(0.97);
     }
-  }
-
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation-duration: 0.16s;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none !important;
   }
 }
