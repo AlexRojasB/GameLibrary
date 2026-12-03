@@ -268,4 +268,18 @@ a {
       transform: scale(0.97);
     }
   }
+
+  // Animation D: each routed page fades up on arrival. CSS only; the View Transitions
+  // API is not used because it broke Back/Forward history in E2E.
+  .app-shell__content > router-outlet + * > *,
+  .app-auth > router-outlet + * > * {
+    animation: page-arrive 0.2s ease-out both;
+  }
+}
+
+@keyframes page-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(0.4rem);
+  }
 }

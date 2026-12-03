@@ -166,7 +166,7 @@
     } @else if (reel(); as spin) {
       <app-picker-reel [pool]="spin.pool" [result]="spin.result" (landed)="onReelLanded()" />
     } @else if (currentResult(); as result) {
-      <article class="random-picker-card random-picker-card--current" aria-label="Current pick">
+      <article class="random-picker-card random-picker-card--current" [class.is-skipping]="skipping()" aria-label="Current pick">
       <app-cover-image class="random-picker-card__cover" imageClass="random-picker-card__cover"
         [coverImageUrl]="result.coverImageUrl" [coverUploadId]="result.coverUploadId" [alt]="result.name + ' cover'" [name]="result.name" />
       <div class="random-picker-card__title-row">
@@ -177,7 +177,7 @@
            Select Game sits beside it as the one primary action (GL-33). -->
       <div class="random-picker-card__round-actions">
         <button type="button" class="random-picker__skip button button--secondary" (click)="skip()"
-          [disabled]="loading() || selectionPending()">
+          [disabled]="loading() || selectionPending() || skipping()">
           {{ loading() ? 'Picking...' : 'Skip' }}
         </button>
         <button type="button" class="random-picker__select button button--primary" (click)="selectGame(result)"
