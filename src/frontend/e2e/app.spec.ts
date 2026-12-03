@@ -120,7 +120,7 @@ test('picks a game and keeps independent current-round history per mode', async 
   await page.getByRole('button', { name: 'Pick a game' }).click();
   await expect(page.getByRole('heading', { name: /zelda|cascadia/i })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Another' }).click();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(page.locator('.random-picker-card--history')).toHaveCount(1);
   await expect(page.getByRole('article', { name: 'Current pick' }).getByRole('heading', { name: /zelda|cascadia/i })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Previous picks' })).toBeVisible();
@@ -205,7 +205,7 @@ test('classifies games, filters the Library, and preserves family picker history
   await page.getByLabel('Family friendly only').check();
   await page.getByRole('button', { name: 'Pick a game' }).click();
   await expect(current).toContainText('Family Tabletop');
-  await page.getByRole('button', { name: 'Another', exact: true }).click();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'All matching games already shown' })).toBeVisible();
   await expect(page.locator('.random-picker-card--history')).toHaveCount(1);
   await page.getByRole('button', { name: 'Start over' }).click();

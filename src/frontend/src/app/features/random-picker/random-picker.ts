@@ -56,3 +56,37 @@ export interface RandomPickerItem extends CoverReference {
   approximateDuration: number | null;
   interactionType: InteractionType | null;
 }
+
+export interface PickerSelectResponse {
+  round: PickerRound;
+}
+
+// Spec 032: only Skipped is a rejection; Dismissed = cleared without a verdict.
+export type PickerSuggestionDisposition = 'Pending' | 'Skipped' | 'Selected' | 'Dismissed';
+export type PickerRoundOutcome = 'Selected' | 'StartedOver';
+
+export interface PickerHistorySuggestion extends CoverReference {
+  attempt: number;
+  libraryEntryId: string;
+  gameId: string;
+  gameType: RandomPickerGameType;
+  name: string;
+  removed: boolean;
+  suggestedAt: string;
+  resolvedAt: string | null;
+  disposition: PickerSuggestionDisposition;
+}
+
+export interface PickerHistoryRound {
+  id: string;
+  mode: RandomPickerMode;
+  startedAt: string;
+  endedAt: string | null;
+  outcome: PickerRoundOutcome | null;
+  suggestions: PickerHistorySuggestion[];
+}
+
+export interface PickerHistoryPage {
+  rounds: PickerHistoryRound[];
+  nextCursor: string | null;
+}

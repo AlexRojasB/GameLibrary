@@ -122,16 +122,23 @@
   <section class="random-picker__stage surface-card" aria-label="Picker result">
     <div class="random-picker__actions">
       @if (currentResult()) {
-        <button type="button" class="random-picker__pick button button--primary" (click)="another()" [disabled]="loading()">
-          {{ loading() ? 'Picking...' : 'Another' }}
+        <button type="button" class="random-picker__pick button button--primary" (click)="skip()"
+          [disabled]="loading() || selectionPending()">
+          {{ loading() ? 'Picking...' : 'Skip' }}
         </button>
-        <button type="button" class="button button--secondary" (click)="resetShownHistory()" [disabled]="loading()">Start over</button>
+        <button type="button" class="button button--secondary" (click)="resetShownHistory()"
+          [disabled]="loading() || selectionPending()">Start over</button>
       } @else {
         <button type="button" class="random-picker__pick button button--primary" (click)="pick()" [disabled]="loading() || !ready()">
           {{ loading() ? 'Picking...' : 'Pick a game' }}
         </button>
       }
+      <a class="button button--ghost random-picker__history-link" routerLink="/random-picker/history">History</a>
     </div>
+
+    @if (selectedName(); as selected) {
+      <p class="random-picker-card__notice" role="status">{{ selected }} selected for Currently Playing. Find it on Home.</p>
+    }
 
     @if (loading()) {
       <p class="random-picker__status">Picking...</p>
@@ -201,16 +208,14 @@
         }
         <div class="random-picker-card__actions">
           <button type="button" class="button button--primary" (click)="selectGame(result)"
-            [disabled]="selectionPending() || selectedGameId() === result.gameId">
-            {{ selectionPending() ? 'Selecting...' : selectedGameId() === result.gameId ? 'Selected' : 'Select Game' }}
+            [disabled]="selectionPending() || loading()">
+            {{ selectionPending() ? 'Selecting...' : 'Select Game' }}
           </button>
           <button type="button" class="button button--secondary" (click)="edit(result)">Edit</button>
         </div>
-        @if (selectedGameId() === result.gameId) {
-          <p class="random-picker-card__notice" role="status">Selected for Currently Playing. Find it on Home.</p>
-        }
         @if (selectionError()) {
           <p class="random-picker-card__error" role="alert">{{ selectionError() }}</p>
+          <button type="button" class="button button--secondary" (click)="reloadRound()">Reload round</button>
         }
       </div>
       </article>

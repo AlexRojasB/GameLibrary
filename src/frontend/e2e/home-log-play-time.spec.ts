@@ -15,7 +15,7 @@ test('selects both game types then explicitly logs from Home without clearing se
     await expect(current.getByRole('heading', { name, exact: true })).toBeVisible();
     await expect(current.getByRole('button', { name: /log play/i })).toHaveCount(0);
     await current.getByRole('button', { name: 'Select Game', exact: true }).click();
-    await expect(current.getByRole('button', { name: 'Selected', exact: true })).toBeDisabled();
+    await expect(page.getByText(`${name} selected for Currently Playing. Find it on Home.`, { exact: true })).toBeVisible();
   }
 
   // Capture authenticated recovery via the real UI transport, not browser DB access.
