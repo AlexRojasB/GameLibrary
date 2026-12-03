@@ -115,6 +115,15 @@
             Playtime was updated for {{ importedAtSync().size }} {{ importedAtSync().size === 1 ? 'game' : 'games' }} already in your library.
           }
         </p>
+        @if (newDemoCount() > 0) {
+          <label class="steam-include-demos">
+            <input type="checkbox" [checked]="includeDemos()" (change)="onToggleIncludeDemos()" [disabled]="importing()" />
+            Include demos ({{ newDemoCount() }})
+          </label>
+          @if (!includeDemos()) {
+            <p class="steam-demos-hint">{{ newDemoCount() === 1 ? '1 demo is' : newDemoCount() + ' demos are' }} hidden. Demos are not imported unless you include them.</p>
+          }
+        }
         @if (importedAtSync().size > 0) {
           <label class="steam-show-imported">
             <input type="checkbox" [checked]="showImported()" (change)="onToggleShowImported()" />
@@ -134,6 +143,9 @@
               <span class="steam-candidate__info">
                 <span class="steam-candidate__name">{{ candidate.name }}</span>
                 <span class="steam-candidate__appid">AppID {{ candidate.steamAppId }}</span>
+                @if (candidate.isDemo) {
+                  <span class="steam-candidate__badge steam-candidate__badge--demo">Demo</span>
+                }
                 @if (candidate.alreadyImported) {
                   <span class="steam-candidate__badge">Already imported</span>
                 }
@@ -167,6 +179,9 @@
           }
           @if (importResult()!.invalid.length > 0) {
             <li>Invalid: {{ importResult()!.invalid.length }}</li>
+          }
+          @if ((importResult()!.excludedDemos?.length ?? 0) > 0) {
+            <li>Demos not imported: {{ importResult()!.excludedDemos!.length }}</li>
           }
         </ul>
       </div>

@@ -77,6 +77,14 @@ describe('RandomPickerPage current-round recovery', () => {
     fixture.detectChanges();
   }
   function pick(): TestRequest { return http.expectOne(r => r.url.endsWith('/random-picker/pick')); }
+  function skip(value: RandomPickerMode = 'All'): TestRequest { return http.expectOne(r => r.url.endsWith(`/rounds/${value}/skip`)); }
+  function selection(value: RandomPickerMode = 'All'): TestRequest {
+    return http.expectOne(r => r.method === 'POST' && r.url.endsWith(`/rounds/${value}/select`));
+  }
+  function settle(request: TestRequest, value: PickerRound) {
+    request.flush(value);
+    fixture.detectChanges();
+  }
   function acknowledge(request: TestRequest, value: PickerRound) {
     request.flush({ state: value.state, result: value.result, round: value });
     fixture.detectChanges();
@@ -127,23 +135,28 @@ describe('RandomPickerPage current-round recovery', () => {
     expect(history?.textContent).not.toContain('Log play');
   });
 
-  it('Another uses acknowledged revisions, has no client history authority, and keeps newest first', () => {
+  it('Skip sends only the acknowledged revision, has no client history authority, and keeps newest first', () => {
     propose();
     expect(text()).toContain('Steam');
     expect(text()).toContain('Action');
     expect(text()).toContain('Notes: Fast runs');
-    click('Another');
-    const request = pick();
-    expect(request.request.body).toMatchObject({ mode: 'All', roundRevision: 1 });
-    expect(request.request.body.operationId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(request.request.body).not.toHaveProperty('history');
-    expect(request.request.body).not.toHaveProperty('shownLibraryEntryIds');
-    acknowledge(request, proposal('All', [board, video], 2));
+    expect(text()).not.toContain('Another');
+    click('Skip');
+    const request = skip();
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ roundRevision: 1, operationId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+    settle(request, proposal('All', [board, video], 2));
     expect(page()['visibleHistory']()).toEqual([board, video]);
     expect(text()).toContain('45 min');
     expect(text()).toContain('2-4 players');
-    expect(text()).not.toContain('Skip');
-    http.expectNone(r => r.url.endsWith('/play-log'));
+    http.expectNone(r => r.url.endsWith('/play-log') || r.url.endsWith('/random-picker/pick'));
+  });
+
+  it('links to the Picker history page', () => {
+    load();
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a.random-picker__history-link');
+    expect(link?.getAttribute('href')).toBe('/random-picker/history');
+    expect(routes.find(r => r.path === 'random-picker/history')?.canActivate).toEqual([authGuard]);
   });
 
   it('switches between independent rounds without carrying filters or history across modes', () => {
@@ -235,13 +248,13 @@ describe('RandomPickerPage current-round recovery', () => {
 
   it('lets admitted writes finish across navigation and loads only after their acknowledgement', () => {
     propose();
-    click('Another');
-    const pending = pick();
+    click('Skip');
+    const pending = skip();
     fixture.destroy();
     expect(pending.cancelled).toBe(false);
     createPage();
     http.expectNone(r => r.url.endsWith('/rounds/All'));
-    acknowledge(pending, proposal('All', [board, video], 2));
+    settle(pending, proposal('All', [board, video], 2));
     load(proposal('All', [board, video], 2));
     expect(page()['currentResult']()).toEqual(board);
     expect(page()['visibleHistory']()).toEqual([board, video]);
@@ -249,12 +262,12 @@ describe('RandomPickerPage current-round recovery', () => {
 
   it('serializes filter changes behind pending picks and retains the committed shown history', () => {
     propose();
-    click('Another');
-    const pending = pick();
+    click('Skip');
+    const pending = skip();
     page()['onPlayerCount']('3');
     expect(page()['currentResult']()).toBeNull();
     http.expectNone(r => r.method === 'PUT');
-    acknowledge(pending, proposal('All', [board, video], 2));
+    settle(pending, proposal('All', [board, video], 2));
     expect(page()['currentResult']()).toBeNull();
     save({ ...proposal('All', [board, video], 3), result: null, state: null, filters: { ...filters, playerCount: 3 } });
     expect(page()['visibleHistory']()).toEqual([board, video]);
@@ -318,18 +331,21 @@ describe('RandomPickerPage current-round recovery', () => {
     await fixture.whenStable();
   });
 
-  it.each([video, board])('Select Game for $gameType remains explicit and does not reset or log', item => {
+  it.each([video, board])('Select Game for $gameType selects the round proposal and closes the round without logging', item => {
     propose(item);
     click('Select Game');
-    const selection = http.expectOne(r => r.url.endsWith('/currently-playing'));
-    expect(selection.request.body).toEqual({ gameId: item.gameId });
+    const request = selection();
+    expect(request.request.body).toEqual({ roundRevision: 1, operationId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     click('Selecting...');
-    http.expectNone(r => r.url.endsWith('/currently-playing'));
-    selection.flush({ videoGame: null, boardGame: null });
+    http.expectNone(r => r.url.endsWith('/select'));
+    request.flush({ round: round('All', { revision: 2 }), currentlyPlaying: { videoGame: null, boardGame: null } });
     fixture.detectChanges();
-    expect(text()).toContain('Selected for Currently Playing');
-    expect(page()['shownLibraryEntryIds']()).toEqual([item.libraryEntryId]);
-    http.expectNone(r => r.url.endsWith('/play-log') || r.url.endsWith('/reset'));
+    expect(text()).toContain(`${item.name} selected for Currently Playing`);
+    expect(page()['currentResult']()).toBeNull();
+    expect(page()['visibleHistory']()).toEqual([]);
+    expect(page()['shownLibraryEntryIds']()).toEqual([]);
+    expect(text()).toContain('Pick a game');
+    http.expectNone(r => r.url.endsWith('/play-log') || r.url.endsWith('/reset') || r.url.endsWith('/currently-playing'));
   });
 
   it.each([video, board])('Edit opens the drawn $gameType in edit mode on its Manage page', item => {
@@ -343,34 +359,37 @@ describe('RandomPickerPage current-round recovery', () => {
     http.expectNone(r => r.url.endsWith('/currently-playing'));
   });
 
-  it.each([404, 409, 503])('handles failed selection %s without claiming success or losing the proposal', status => {
+  it.each([409, 503])('handles failed selection %s without claiming success or losing the proposal', status => {
     propose();
     click('Select Game');
-    http.expectOne(r => r.url.endsWith('/currently-playing')).flush(null, { status, statusText: 'Failed' });
+    selection().flush(null, { status, statusText: 'Failed' });
     fixture.detectChanges();
     expect(page()['currentResult']()).toEqual(video);
-    expect(text()).not.toContain('Selected for Currently Playing');
+    expect(text()).not.toContain('selected for Currently Playing');
     expect(text()).toContain(status === 503 ? 'Check Currently Playing on Home' : 'no longer available');
+    click('Reload round');
+    load(proposal());
   });
 
   it('cancels pending selection on logout', () => {
     propose();
     click('Select Game');
-    const pending = http.expectOne(r => r.url.endsWith('/currently-playing'));
+    const pending = selection();
     TestBed.inject(AuthService).clearLocalSession();
     expect(pending.cancelled).toBe(true);
     expect(page()['currentResult']()).toBeNull();
   });
 
-  it('does not attach an old selection failure to a newer proposal', () => {
+  it('blocks Skip and Start over while a selection is pending', () => {
     propose();
     click('Select Game');
-    const selection = http.expectOne(r => r.url.endsWith('/currently-playing'));
-    click('Another');
-    acknowledge(pick(), proposal('All', [board, video], 2));
-    selection.flush(null, { status: 409, statusText: 'Failed' });
-    fixture.detectChanges();
-    expect(text()).not.toContain('no longer available');
+    const pending = selection();
+    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')];
+    expect(buttons.find(b => b.textContent?.trim() === 'Skip')?.disabled).toBe(true);
+    expect(buttons.find(b => b.textContent?.trim() === 'Start over')?.disabled).toBe(true);
+    page()['skip']();
+    http.expectNone(r => r.url.endsWith('/skip'));
+    pending.flush({ round: round('All', { revision: 2 }), currentlyPlaying: { videoGame: null, boardGame: null } });
   });
 
   it.each(['recovery', 'pick', 'selection'])('handles expired authentication during %s', async action => {
@@ -378,8 +397,8 @@ describe('RandomPickerPage current-round recovery', () => {
     if (action === 'recovery') request = http.expectOne(r => r.url.endsWith('/rounds/All'));
     else {
       propose();
-      click(action === 'pick' ? 'Another' : 'Select Game');
-      request = action === 'pick' ? pick() : http.expectOne(r => r.url.endsWith('/currently-playing'));
+      click(action === 'pick' ? 'Skip' : 'Select Game');
+      request = action === 'pick' ? skip() : selection();
     }
     request.flush(null, { status: 401, statusText: 'Unauthorized' });
     await fixture.whenStable();
@@ -399,18 +418,17 @@ describe('RandomPickerPage current-round recovery', () => {
       .toBe(value ? null : 'Family friendly');
   });
 
-  it.each([video, board])('has no logging action or dialog for $gameType; Another and Select Game do not log', item => {
+  it.each([video, board])('has no logging action or dialog for $gameType; Skip and Select Game do not log', item => {
     propose(item);
     expect(text()).not.toContain('Log play');
     expect(text()).not.toContain('Log Play Time');
     expect((fixture.nativeElement as HTMLElement).querySelector('app-log-play-dialog')).toBeNull();
+    click('Skip');
+    settle(skip(), proposal('All', [item], 2));
     click('Select Game');
-    http.expectOne(r => r.url.endsWith('/currently-playing')).flush({ videoGame: null, boardGame: null });
+    selection().flush({ round: round('All', { revision: 3 }), currentlyPlaying: { videoGame: null, boardGame: null } });
     fixture.detectChanges();
-    click('Another');
-    acknowledge(pick(), round('All', { revision: 2, state: 'ALL_ALREADY_SHOWN', history: [item], shownLibraryEntryIds: [item.libraryEntryId] }));
-    expect(page()['visibleHistory']()).toEqual([item]);
-    expect(page()['shownLibraryEntryIds']()).toEqual([item.libraryEntryId]);
+    expect(page()['visibleHistory']()).toEqual([]);
     http.expectNone(r => r.url.endsWith('/play-log'));
   });
 

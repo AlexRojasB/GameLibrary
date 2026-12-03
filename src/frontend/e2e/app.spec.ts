@@ -120,7 +120,7 @@ test('picks a game and keeps independent current-round history per mode', async 
   await page.getByRole('button', { name: 'Pick a game' }).click();
   await expect(page.getByRole('heading', { name: /zelda|cascadia/i })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Another' }).click();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(page.locator('.random-picker-card--history')).toHaveCount(1);
   await expect(page.getByRole('article', { name: 'Current pick' }).getByRole('heading', { name: /zelda|cascadia/i })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Previous picks' })).toBeVisible();
@@ -205,7 +205,7 @@ test('classifies games, filters the Library, and preserves family picker history
   await page.getByLabel('Family friendly only').check();
   await page.getByRole('button', { name: 'Pick a game' }).click();
   await expect(current).toContainText('Family Tabletop');
-  await page.getByRole('button', { name: 'Another', exact: true }).click();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'All matching games already shown' })).toBeVisible();
   await expect(page.locator('.random-picker-card--history')).toHaveCount(1);
   await page.getByRole('button', { name: 'Start over' }).click();
@@ -249,6 +249,10 @@ test('preserves an existing Steam link, previews library, and imports selected g
   await expect(candidateCheckboxes.nth(0)).not.toBeChecked();
   await expect(candidateCheckboxes.nth(1)).not.toBeChecked();
   await expect(candidateCheckboxes.nth(2)).toBeChecked();
+  // Spec 034: the fixture demo (store type demo, no "Demo" in its name) stays hidden until asked.
+  await expect(page.getByText('Starfall Trial')).toHaveCount(0);
+  await page.getByLabel('Include demos (1)').check();
+  await expect(page.locator('.steam-candidate').filter({ hasText: 'Starfall Trial' })).toContainText('Demo');
 
   await page.goto('/library');
   await expect(page.locator('.library-card').filter({ hasText: 'Dota 2' })).toBeVisible();

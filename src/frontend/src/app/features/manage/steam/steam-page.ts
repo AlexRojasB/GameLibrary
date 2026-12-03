@@ -59,13 +59,17 @@ export class SteamPage implements OnInit, OnDestroy {
   /** AppIDs that were already in the Library when the last sync returned. Hidden by default. */
   protected readonly importedAtSync = signal<ReadonlySet<number>>(new Set());
   protected readonly showImported = signal(false);
+  /** Spec 034: demos stay hidden and are not imported unless the owner opts in. */
+  protected readonly includeDemos = signal(false);
+  /** Demos found by the last sync that are not in the Library yet. */
+  protected readonly newDemoCount = computed(() =>
+    this.candidates().filter((c) => c.isDemo && !this.importedAtSync().has(c.steamAppId)).length);
   protected readonly newAtSyncCount = computed(() =>
-    this.candidates().filter((c) => !this.importedAtSync().has(c.steamAppId)).length);
-  protected readonly visibleCandidates = computed(() => this.showImported()
-    ? this.candidates()
-    : this.candidates().filter((c) => !this.importedAtSync().has(c.steamAppId)));
+    this.candidates().filter((c) => !this.importedAtSync().has(c.steamAppId) && !this.isHiddenDemo(c)).length);
+  protected readonly visibleCandidates = computed(() => this.candidates().filter((c) =>
+    (this.showImported() || !this.importedAtSync().has(c.steamAppId)) && !this.isHiddenDemo(c)));
   protected readonly selectedCount = computed(() => this.getSelectableSelected().length);
-  protected readonly selectableCount = computed(() => this.candidates().filter((c) => !c.alreadyImported).length);
+  protected readonly selectableCount = computed(() => this.candidates().filter((c) => this.isSelectable(c)).length);
 
   protected readonly hasSelectedSelectable = computed(() => this.selectedCount() > 0 && this.selectedCount() <= this.maxImportGames);
   protected readonly allSelectableSelected = computed(() => {
@@ -110,7 +114,7 @@ export class SteamPage implements OnInit, OnDestroy {
   }
 
   private clearPrivateResults(): void {
-    this.importedAtSync.set(new Set()); this.showImported.set(false);
+    this.importedAtSync.set(new Set()); this.showImported.set(false); this.includeDemos.set(false);
     this.candidates.set([]); this.selected.set(new Set()); this.previewState.set(null);
     this.previewMessage.set(null); this.importResult.set(null);
   }
@@ -201,7 +205,7 @@ export class SteamPage implements OnInit, OnDestroy {
 
   protected onToggle(steamAppId: number): void {
     if (this.previewing() || this.importing() || this.unlinking()
-      || !this.candidates().some((c) => c.steamAppId === steamAppId && !c.alreadyImported)) return;
+      || !this.candidates().some((c) => c.steamAppId === steamAppId && this.isSelectable(c))) return;
     if (!this.selected().has(steamAppId) && this.selectedCount() >= this.maxImportGames) return;
 
     this.selected.update((set) => {
@@ -219,10 +223,20 @@ export class SteamPage implements OnInit, OnDestroy {
     this.showImported.update((show) => !show);
   }
 
+  protected onToggleIncludeDemos(): void {
+    if (this.importing()) return;
+    this.includeDemos.update((include) => !include);
+    // Hiding demos again also drops them from the selection.
+    if (!this.includeDemos()) {
+      const demos = new Set(this.candidates().filter((c) => c.isDemo).map((c) => c.steamAppId));
+      this.selected.update((set) => new Set([...set].filter((id) => !demos.has(id))));
+    }
+  }
+
   protected onToggleAll(): void {
     if (this.previewing() || this.importing() || this.unlinking()) return;
 
-    const selectable = this.candidates().filter((c) => !c.alreadyImported);
+    const selectable = this.candidates().filter((c) => this.isSelectable(c));
 
     if (this.allSelectableSelected()) {
       this.selected.set(new Set());
@@ -245,7 +259,7 @@ export class SteamPage implements OnInit, OnDestroy {
     this.importing.set(true);
     this.errorMessage.set(null);
     const current = this.current();
-    this.steam.import(appIds).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.steam.import(appIds, this.includeDemos()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         if (!current()) return;
         this.importResult.set(response);
@@ -273,9 +287,17 @@ export class SteamPage implements OnInit, OnDestroy {
     });
   }
 
+  private isHiddenDemo(candidate: SteamPreviewCandidate): boolean {
+    return candidate.isDemo === true && !candidate.alreadyImported && !this.includeDemos();
+  }
+
+  private isSelectable(candidate: SteamPreviewCandidate): boolean {
+    return !candidate.alreadyImported && !this.isHiddenDemo(candidate);
+  }
+
   private getSelectableSelected(): number[] {
     return this.candidates()
-      .filter((c) => !c.alreadyImported && this.selected().has(c.steamAppId))
+      .filter((c) => this.isSelectable(c) && this.selected().has(c.steamAppId))
       .map((c) => c.steamAppId);
   }
 }

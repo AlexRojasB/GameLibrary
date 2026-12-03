@@ -1,0 +1,96 @@
+.picker-history {
+  max-width: 64rem;
+}
+
+.picker-history__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.picker-history__state,
+.picker-history__round {
+  padding: 1rem;
+}
+
+.picker-history__round-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-start;
+  justify-content: space-between;
+
+  h2 {
+    margin: 0;
+  }
+
+  p {
+    margin: 0.25rem 0 0;
+    color: var(--color-muted);
+  }
+}
+
+.picker-history__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.picker-history__suggestions {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.picker-history__suggestion {
+  display: grid;
+  grid-template-columns: 2.5rem 2.75rem 1fr auto;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.picker-history__attempt {
+  color: var(--color-muted);
+  font-weight: 800;
+}
+
+:host ::ng-deep .picker-history__cover {
+  width: 2.75rem;
+  height: 3.6rem;
+  border-radius: 0.4rem;
+  object-fit: cover;
+}
+
+.picker-history__name {
+  display: grid;
+  font-weight: 700;
+
+  small {
+    color: var(--color-muted);
+    font-weight: 600;
+  }
+}
+
+.picker-history__disposition {
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+
+.picker-history__suggestion--skipped .picker-history__disposition {
+  color: var(--color-danger, #b42318);
+}
+
+.picker-history__suggestion--selected .picker-history__disposition {
+  color: var(--color-success, #067647);
+}
+
+.picker-history__suggestion--dismissed .picker-history__disposition,
+.picker-history__suggestion--pending .picker-history__disposition {
+  color: var(--color-muted);
+}
+
+.picker-history__more {
+  justify-self: center;
+}

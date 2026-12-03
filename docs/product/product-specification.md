@@ -3,6 +3,32 @@ Product Specification v0.7 --- Game Library
 Status: Approved
 Version: 0.7
 
+GL-22 owner-requested delivery — Picker statistics (2026-12-03):
+A read-only Stats screen, reachable from the Picker and from History, shows
+all-time aggregates of Picker history for the signed-in Library: rounds (decided,
+started over, in progress), suggestions, skip rate (skipped out of skipped plus
+selected; cleared suggestions and leaving are never rejections), average attempts
+per decision, first-pick acceptance, and the top five most suggested, most skipped
+and most selected games. Deleted games keep their stored name marked Removed from
+library. Nothing new is stored. No date ranges, per-mode breakdown, charts, export
+or Clear history. This lifts "statistics remain unauthorized" for Picker history
+only. See specs/035-picker-stats/spec.md.
+
+GL-16 owner-approved delivery — persistent Picker history (2026-12-03):
+Every Picker round is recorded: its mode, start/end date, numbered suggestions
+(attempts) and how each ended. Another is renamed Skip: an explicit rejection that
+draws the next game. Only Skip counts as rejection. Leaving the Picker, reloading,
+signing out or closing the PWA rejects nothing; the round and proposal are recovered.
+Filter edits, Start over and proposals that became ineligible are recorded as
+cleared (Dismissed), not rejected. Select Game on the current proposal sets Currently
+Playing and closes the round (outcome Selected), clearing that mode's current round
+while keeping its filters; the next Pick starts a new round. Start over closes it as
+Started over. A read-only History screen lists rounds newest first; games deleted
+since keep their stored name marked Removed from library. No Clear history, stats
+(GL-22), Play Log or Steam change. This supersedes "history is temporary and is not
+persisted" (§24) and GL-16 current-round's "no archive" rule for closed rounds, and
+Select Game's earlier "does not reset rounds". See specs/032-picker-history/spec.md.
+
 GL-10 owner-requested delivery — Completed VideoGame Picker exclusion:
 VideoGames whose LibraryEntry.GameStatus is Completed are ineligible for Picker
 draws in All/VideoGames, saved-proposal recovery and stale selection. BoardGames

@@ -20,15 +20,18 @@ public sealed record SteamPreviewCandidateResponse(
     long SteamAppId,
     string Name,
     int? PlaytimeForeverMinutes,
-    bool AlreadyImported);
+    bool AlreadyImported,
+    bool IsDemo);
 
-public sealed record SteamImportRequest(IReadOnlyList<long>? SteamAppIds);
+// IncludeDemos defaults to false: demos are imported only on explicit request (spec 034).
+public sealed record SteamImportRequest(IReadOnlyList<long>? SteamAppIds, bool IncludeDemos = false);
 
 public sealed record SteamImportResponse(
     IReadOnlyList<SteamImportedGameResponse> Imported,
     IReadOnlyList<long> AlreadyImported,
     IReadOnlyList<long> Unavailable,
-    IReadOnlyList<long> Invalid);
+    IReadOnlyList<long> Invalid,
+    IReadOnlyList<long> ExcludedDemos);
 
 public sealed record SteamImportedGameResponse(long SteamAppId, Guid VideoGameId, string Name);
 

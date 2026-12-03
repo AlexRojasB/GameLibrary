@@ -3,8 +3,10 @@ name: CI validation
 on:
   pull_request:
     branches: [dev, main, qa]
+  # Not `dev`: it only changes through PRs that already ran these checks, and it is
+  # the head of every dev->qa PR, so a push run would repeat the pull_request run.
   push:
-    branches: [dev, main]
+    branches: [main]
   # Reused by deploy-qa.yml as the gate before any QA deployment.
   workflow_call:
 
@@ -135,6 +137,9 @@ jobs:
         run: |
           npm install --global npm@11.12.1
           npm ci
+          # --with-deps runs apt-get install; refresh stale runner package lists first
+          # (otherwise font packages can be "not available" and the install exits 100).
+          sudo apt-get update
           npx --no-install playwright install --with-deps chromium
       - name: Run desktop project with local fake providers
         working-directory: src/frontend

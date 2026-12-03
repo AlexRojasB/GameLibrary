@@ -73,7 +73,7 @@ test('Library exclusion blocks Picker draws and stale recovery; re-inclusion pre
   await page.getByLabel('Mode').selectOption('VideoGames');
   await expect(current.getByRole('heading', { name: videoName, exact: true })).toBeVisible();
   await expect(current.getByRole('button', { name: 'Select Game', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: 'Another', exact: true }).click();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'All matching games already shown', exact: true })).toBeVisible();
   await mode('BoardGames');
   await page.getByRole('button', { name: 'Pick a game', exact: true }).click();

@@ -5,7 +5,9 @@ import { Observable, ReplaySubject, Subscription, map } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth/auth.service';
-import { PickerRound, RandomPickerFilters, RandomPickerMode, RandomPickerPickResponse } from './random-picker';
+import {
+  PickerHistoryPage, PickerRound, PickerSelectResponse, PickerStats, RandomPickerFilters, RandomPickerMode, RandomPickerPickResponse,
+} from './random-picker';
 
 interface Work {
   request: (revision: number | undefined) => Observable<PickerRound>;
@@ -58,6 +60,26 @@ export class PickerRoundService {
         if (!response.round) throw new Error('Round acknowledgement missing. Reload before continuing.');
         return response.round;
       })));
+  }
+
+  // Explicit rejection of the current proposal; the server draws the next one (spec 032).
+  skip(mode: RandomPickerMode): Observable<PickerRound> {
+    return this.enqueue(mode, revision => this.http.post<PickerRound>(`${this.base}/rounds/${mode}/skip`, this.receipt(revision)));
+  }
+
+  // Select Game on the round's own proposal: sets Currently Playing and closes the round.
+  select(mode: RandomPickerMode): Observable<PickerRound> {
+    return this.enqueue(mode, revision => this.http.post<PickerSelectResponse>(`${this.base}/rounds/${mode}/select`,
+      this.receipt(revision)).pipe(map(response => response.round)));
+  }
+
+  history(cursor: string | null): Observable<PickerHistoryPage> {
+    const query = cursor === null ? '' : `?cursor=${encodeURIComponent(cursor)}`;
+    return this.http.get<PickerHistoryPage>(`${this.base}/history${query}`);
+  }
+
+  stats(): Observable<PickerStats> {
+    return this.http.get<PickerStats>(`${this.base}/stats`);
   }
 
   reset(mode: RandomPickerMode): Observable<PickerRound> {

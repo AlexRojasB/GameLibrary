@@ -19,13 +19,15 @@ test('Select Game persists both Currently Playing slots on Home after reload', a
   const current = page.getByRole('article', { name: 'Current pick' });
   await expect(current.getByRole('heading', { name: 'Zelda: Tears of the Kingdom', exact: true })).toBeVisible();
   await current.getByRole('button', { name: 'Select Game', exact: true }).click();
-  await expect(current.getByText('Selected for Currently Playing. Find it on Home.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Zelda: Tears of the Kingdom selected for Currently Playing. Find it on Home.', { exact: true })).toBeVisible();
+  // Select Game closes the round: no proposal remains (spec 032).
+  await expect(current).toHaveCount(0);
 
   await page.getByLabel('Mode').selectOption('BoardGames');
   await page.getByRole('button', { name: 'Pick a game', exact: true }).click();
   await expect(current.getByRole('heading', { name: 'Cascadia', exact: true })).toBeVisible();
   await current.getByRole('button', { name: 'Select Game', exact: true }).click();
-  await expect(current.getByRole('button', { name: 'Selected', exact: true })).toBeDisabled();
+  await expect(page.getByText('Cascadia selected for Currently Playing. Find it on Home.', { exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: 'Home', exact: true }).first().click();
   const video = page.getByRole('article', { name: 'Currently Playing Video game', exact: true });

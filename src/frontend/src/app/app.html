@@ -2,7 +2,7 @@
   @if (showShell) {
     <header class="app-shell__topbar">
       <a class="app-shell__brand" routerLink="/" aria-label="Game Library home">
-        <span class="app-shell__mark" aria-hidden="true">GL</span>
+        <img class="app-shell__mark" src="logo.svg" alt="" width="40" height="40" />
         <span>
           <strong>Game Library</strong>
           <small>Play Shelf</small>
@@ -27,6 +27,15 @@
 
   }
   <main [class.app-shell__content]="showShell" [class.app-auth]="!showShell">
+    @if (showAuthBrand) {
+      <div class="app-auth__brand">
+        <img class="app-auth__logo" src="logo.svg" alt="" width="64" height="64" />
+        <span>
+          <strong>Game Library</strong>
+          <small>Play Shelf</small>
+        </span>
+      </div>
+    }
     <router-outlet />
   </main>
   @if (showShell) {

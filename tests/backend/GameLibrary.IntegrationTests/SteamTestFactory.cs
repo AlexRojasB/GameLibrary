@@ -96,6 +96,11 @@ public sealed class FakeSteamClient : ISteamClient
 
     public ConcurrentQueue<uint> GenreLookups { get; } = new();
 
+    // Default: Steam store knows no app types, so classification falls back to the name.
+    public Func<uint, SteamStoreAppType?> StoreAppTypes { get; set; } = _ => null;
+
+    public ConcurrentQueue<IReadOnlyList<uint>> AppTypeLookups { get; } = new();
+
     public void Reset()
     {
         _verifyResult = true;
@@ -107,6 +112,18 @@ public sealed class FakeSteamClient : ISteamClient
         ArtLookups.Clear();
         StoreGenres = _ => [];
         GenreLookups.Clear();
+        StoreAppTypes = _ => null;
+        AppTypeLookups.Clear();
+    }
+
+    public Task<IReadOnlyDictionary<uint, SteamStoreAppType>> GetStoreAppTypesAsync(IReadOnlyList<uint> appIds, CancellationToken ct)
+    {
+        AppTypeLookups.Enqueue(appIds.ToList());
+        IReadOnlyDictionary<uint, SteamStoreAppType> result = appIds
+            .Select(appId => (appId, type: StoreAppTypes(appId)))
+            .Where(x => x.type is not null)
+            .ToDictionary(x => x.appId, x => x.type!.Value);
+        return Task.FromResult(result);
     }
 
     public Task<IReadOnlyList<SteamStoreGenre>?> GetStoreGenresAsync(uint appId, CancellationToken ct)

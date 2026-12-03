@@ -17,6 +17,9 @@ public class SteamIntegrationService
     internal const int MaxGenreLookupsPerRequest = 100;
     private const int GenreLookupParallelism = 4;
     private static readonly TimeSpan GenreLookupBudget = TimeSpan.FromSeconds(15);
+    internal const int StoreTypeBatchSize = 100;
+    private const int StoreTypeLookupParallelism = 3;
+    private static readonly TimeSpan StoreTypeLookupBudget = TimeSpan.FromSeconds(10);
     private readonly GameLibraryDbContext _db;
     private readonly LibraryService _libraries;
     private readonly ISteamClient _steam;
@@ -71,21 +74,31 @@ public class SteamIntegrationService
         var genreLookups = await FindEntriesNeedingSteamGenresAsync(account.LibraryId, appIds, ct);
         var coversTask = ResolveSteamCoversAsync(coverLookups, ct);
         var genresTask = ResolveSteamGenresAsync(genreLookups, ct);
-        await Task.WhenAll(coversTask, genresTask);
+        var typesTask = ResolveStoreAppTypesAsync(appIds, ct);
+        await Task.WhenAll(coversTask, genresTask, typesTask);
         var covers = await coversTask;
         var genres = await genresTask;
+        var storeTypes = await typesTask;
         await using var transaction = await _db.Database.BeginTransactionAsync(ct);
         await LockLibraryAsync(account.LibraryId, ct);
         var alreadyImported = await RefreshExistingSteamEntriesAsync(account.LibraryId, appIds, rawGames, covers, genres, ct);
         await _db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-        var candidates = SteamIntegrationRules.NormalizeCandidates(rawGames, alreadyImported);
+        var candidates = SteamIntegrationRules.NormalizeCandidates(rawGames, alreadyImported)
+            .Select(c => c with { IsDemo = SteamDemoClassification.IsDemo(c.SteamAppId, c.Name, storeTypes) })
+            .ToList();
         return candidates.Count == 0
             ? new SteamLibraryPreview("NoVisibleGames", [], "Steam returned no visible games. Your Steam game details may be private, or this account may have no visible owned or played games.")
             : new SteamLibraryPreview("Success", candidates, null);
     }
 
-    public async Task<SteamImportResult> ImportAsync(string userId, IReadOnlyList<long>? requestedAppIds, CancellationToken ct)
+    public Task<SteamImportResult> ImportAsync(string userId, IReadOnlyList<long>? requestedAppIds, CancellationToken ct) =>
+        ImportAsync(userId, requestedAppIds, includeDemos: false, ct);
+
+    // Demos are imported only when includeDemos is true (spec 034). Otherwise a selected
+    // demo that is not already in the Library is reported in ExcludedDemos and not created.
+    public async Task<SteamImportResult> ImportAsync(
+        string userId, IReadOnlyList<long>? requestedAppIds, bool includeDemos, CancellationToken ct)
     {
         var selected = SteamIntegrationRules.ValidateImportRequest(requestedAppIds);
         var account = await LoadAccountAsync(userId, ct);
@@ -109,6 +122,15 @@ public class SteamIntegrationService
             .Select(le => le.SteamAppId!.Value)
             .ToListAsync(ct);
         var existing = existingAppIds.Select(id => (uint)id).ToHashSet();
+        var excludedDemos = new List<uint>();
+        if (!includeDemos)
+        {
+            var newAppIds = returned.Where(appId => !existing.Contains(appId) && normalizedByAppId.ContainsKey(appId)).ToList();
+            var storeTypes = await ResolveStoreAppTypesAsync(newAppIds, ct);
+            excludedDemos.AddRange(newAppIds.Where(appId =>
+                SteamDemoClassification.IsDemo(appId, normalizedByAppId[appId].Name, storeTypes)));
+            returned = returned.Where(appId => !excludedDemos.Contains(appId)).ToList();
+        }
         var coverLookups = returned.Where(appId => !existing.Contains(appId))
             .Concat(await FindEntriesNeedingSteamCoverAsync(account.LibraryId, returned, ct))
             .ToList();
@@ -128,8 +150,11 @@ public class SteamIntegrationService
         var alreadyImported = await RefreshExistingSteamEntriesAsync(account.LibraryId, selected, rawGames, covers, genres, ct);
         invalid.RemoveAll(alreadyImported.Contains);
         unavailable.RemoveAll(alreadyImported.Contains);
+        // A demo imported concurrently (or with the option on) is already in the Library.
+        excludedDemos.RemoveAll(alreadyImported.Contains);
         var newCandidates = selected
-            .Where(appId => !alreadyImported.Contains(appId) && !unavailable.Contains(appId) && !invalid.Contains(appId))
+            .Where(appId => !alreadyImported.Contains(appId) && !unavailable.Contains(appId) && !invalid.Contains(appId)
+                && !excludedDemos.Contains(appId))
             .Select(appId => normalizedByAppId[appId])
             .ToList();
 
@@ -197,7 +222,7 @@ public class SteamIntegrationService
             throw new InvalidOperationException("Steam import conflicted with another database write.", ex);
         }
 
-        return new SteamImportResult(imported, alreadyImported.Order().ToList(), unavailable, invalid);
+        return new SteamImportResult(imported, alreadyImported.Order().ToList(), unavailable, invalid, excludedDemos.Order().ToList());
     }
 
     private Task LockLibraryAsync(Guid libraryId, CancellationToken ct) =>
@@ -332,6 +357,37 @@ public class SteamIntegrationService
         }
 
         return genres;
+    }
+
+    // Batched store type lookups (spec 034). A failed or timed-out batch leaves its AppIDs
+    // out, so the caller falls back to the name for them; it never fails the sync/import.
+    private async Task<IReadOnlyDictionary<uint, SteamStoreAppType>> ResolveStoreAppTypesAsync(
+        IReadOnlyList<uint> appIds, CancellationToken ct)
+    {
+        var types = new ConcurrentDictionary<uint, SteamStoreAppType>();
+        var batches = appIds.Distinct().Chunk(StoreTypeBatchSize).ToList();
+        if (batches.Count == 0) return types;
+
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        budget.CancelAfter(StoreTypeLookupBudget);
+        try
+        {
+            await Parallel.ForEachAsync(batches,
+                new ParallelOptions { MaxDegreeOfParallelism = StoreTypeLookupParallelism, CancellationToken = budget.Token },
+                async (batch, token) =>
+                {
+                    foreach (var (appId, type) in await _steam.GetStoreAppTypesAsync(batch, token))
+                    {
+                        if (batch.Contains(appId)) types[appId] = type;
+                    }
+                });
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            // Budget exhausted: the remaining AppIDs are classified by name.
+        }
+
+        return types;
     }
 
     private async Task<IReadOnlyList<uint>> FindEntriesNeedingSteamCoverAsync(

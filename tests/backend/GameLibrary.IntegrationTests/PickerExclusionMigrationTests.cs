@@ -80,7 +80,9 @@ public sealed class PickerExclusionMigrationTests
             Assert.Equal(3, await db.Games.CountAsync());
             Assert.Equal(3, await db.LibraryEntries.CountAsync());
             Assert.Equal(boardEntry, (await db.CurrentlyPlayingSlots.SingleAsync()).LibraryEntryId);
-            var round = await db.PickerRounds.AsNoTracking().SingleAsync();
+            // Project explicit columns: later migrations add columns absent at this level.
+            var round = await db.PickerRounds.AsNoTracking().Select(r => new
+            { r.CurrentLibraryEntryId, r.HistoryLibraryEntryIds, r.ShownLibraryEntryIds }).SingleAsync();
             Assert.Equal(boardEntry, round.CurrentLibraryEntryId);
             Assert.Equal(new[] { boardEntry }, round.HistoryLibraryEntryIds);
             Assert.Equal(new[] { boardEntry }, round.ShownLibraryEntryIds);

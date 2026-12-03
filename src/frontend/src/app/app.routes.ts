@@ -24,6 +24,8 @@ export const routes: Routes = [
   { path: 'account', component: Account, canActivate: [authGuard] },
   { path: 'library', component: LibraryPage, canActivate: [authGuard] },
   { path: 'random-picker', loadComponent: () => import('./features/random-picker/random-picker-page/random-picker-page').then((module) => module.RandomPickerPage), canActivate: [authGuard] },
+  { path: 'random-picker/history', loadComponent: () => import('./features/random-picker/picker-history-page/picker-history-page').then((module) => module.PickerHistoryPage), canActivate: [authGuard] },
+  { path: 'random-picker/stats', loadComponent: () => import('./features/random-picker/picker-stats-page/picker-stats-page').then((module) => module.PickerStatsPage), canActivate: [authGuard] },
   { path: 'play-log', component: PlayLogPage, canActivate: [authGuard] },
   { path: 'manage', component: ManageHub, canActivate: [authGuard] },
   { path: 'manage/steam', component: SteamPage, canActivate: [authGuard] },

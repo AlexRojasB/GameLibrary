@@ -43,6 +43,33 @@ describe('App', () => {
     }
   });
 
+  it('shows the Game Library logo in the header and above the auth pages, but not on /health', async () => {
+    const router = TestBed.inject(Router);
+    router.resetConfig([
+      { path: '', component: RouteStub },
+      { path: 'login', component: RouteStub },
+      { path: 'health', component: RouteStub },
+    ]);
+    const fixture = TestBed.createComponent(App);
+    const element = fixture.nativeElement as HTMLElement;
+    const visit = async (path: string) => {
+      await router.navigateByUrl(path);
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    await visit('/');
+    expect(element.querySelector('.app-shell__brand img')?.getAttribute('src')).toBe('logo.svg');
+    expect(element.querySelector('.app-auth__brand')).toBeNull();
+
+    await visit('/login');
+    expect(element.querySelector('.app-auth__brand img')?.getAttribute('src')).toBe('logo.svg');
+    expect(element.querySelector('.app-auth__brand')?.textContent).toContain('Game Library');
+
+    await visit('/health');
+    expect(element.querySelector('.app-auth__brand')).toBeNull();
+  });
+
   it('adds Play Log to desktop nav without adding it to mobile nav', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();

@@ -289,9 +289,12 @@ over clears only the active mode's proposal/history/shown IDs/outcome and keeps
 its filters. Filter changes preserve that round's history/shown IDs and clear its
 displayed proposal/outcome as before. The backend remains authoritative for draws,
 ownership and fresh eligibility. Stale/deleted proposals cannot be selected on
-recovery. This narrow exception does not authorize completed-round archives,
-statistics, play sessions, completion workflows or general history persistence.
-See specs/015-persistent-picker-round/spec.md.
+recovery. Closed rounds are archived as Picker history under spec 032 (rounds,
+suggestions, explicit Skip, Select Game closes the round). Read-only Picker stats
+over that history are defined by spec 035. Play sessions and completion workflows
+remain unauthorized.
+See specs/015-persistent-picker-round/spec.md, specs/032-picker-history/spec.md and
+specs/035-picker-stats/spec.md.
 
 The backend is authoritative for:
 
@@ -315,7 +318,8 @@ Visible volatile result history.
 
 Already-shown IDs.
 
-Do not persist RandomPickerSession or Picker history beyond the GL-16 current-round exception.
+Do not persist RandomPickerSession or Picker history beyond the GL-16 current-round
+exception and the spec 032 history tables.
 
 Changing filters does not clear shown IDs.
 

@@ -21,6 +21,17 @@ Keep history storage and Current Playing rows unchanged. Existing Api/Core and
 Angular services/signals suffice; no new dependency or architecture component.
 See specs/017-manual-picker-exclusion/spec.md. No remote migration authorized.
 
+GL-22 Picker statistics (spec 035): one read-only, owner-scoped GET
+/random-picker/stats computed on read (PickerStatsService) from the spec 032
+tables. No schema change, cache, background job or new dependency.
+
+GL-16 persistent history (spec 032): two additive EF tables, picker_history_rounds
+and picker_suggestions, plus picker_rounds.history_round_id. Writes happen inside the
+existing PickerRoundService Library-locked, revisioned transaction, including Select
+Game from the round (which reuses the Currently Playing upsert), so history never
+diverges from the current round. Read-only owner-scoped cursor-paged GET. No new
+dependency, project, cache or offline queue.
+
 GL-16 approved exception — current Picker round recovery only:
 Use one EF-owned picker_rounds row per (Library, All/VideoGames/BoardGames mode),
 storing validated filter context, ordered entry IDs, current proposal/outcome and

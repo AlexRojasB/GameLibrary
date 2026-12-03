@@ -44,7 +44,7 @@ public sealed class PickerRoundMigrationTests
                 INSERT INTO currently_playing(library_id,game_type,library_entry_id) VALUES ({library},'BoardGame',{entry})
                 """);
             await migrator.MigrateAsync(current);
-            Assert.Empty(await db.PickerRounds.ToListAsync());
+            Assert.False(await db.PickerRounds.AnyAsync());
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO picker_rounds(library_id,mode,revision,filters,state,current_library_entry_id,
                     history_library_entry_ids,shown_library_entry_ids,last_operation_id,last_operation_hash)

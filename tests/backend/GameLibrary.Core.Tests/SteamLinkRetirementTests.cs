@@ -85,5 +85,8 @@ public sealed class SteamLinkRetirementTests
 
         public Task<IReadOnlyList<SteamStoreGenre>?> GetStoreGenresAsync(uint appId, CancellationToken ct) =>
             throw new InvalidOperationException("Retired linking must never contact a provider.");
+
+        public Task<IReadOnlyDictionary<uint, SteamStoreAppType>> GetStoreAppTypesAsync(IReadOnlyList<uint> appIds, CancellationToken ct) =>
+            throw new InvalidOperationException("Retired linking must never contact a provider.");
     }
 }

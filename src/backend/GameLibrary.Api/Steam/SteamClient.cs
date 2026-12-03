@@ -203,6 +203,86 @@ public sealed class SteamClient : ISteamClient
             : null;
     }
 
+    // Fixed public Steam store service; only AppIDs are caller-supplied (spec 034). No key.
+    internal const string StoreBrowseItemsUrl = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/";
+    private const int MaxStoreItemsBytes = 1024 * 1024;
+    private const int StoreAppTypeDemo = 1;
+
+    internal static Uri BuildStoreItemsUri(IReadOnlyList<uint> appIds)
+    {
+        var input = new
+        {
+            ids = appIds.Select(appId => new { appid = appId }),
+            context = new { language = "english", country_code = "US" },
+            data_request = new { },
+        };
+        return new($"{StoreBrowseItemsUrl}?input_json={Uri.EscapeDataString(JsonSerializer.Serialize(input))}");
+    }
+
+    public async Task<IReadOnlyDictionary<uint, SteamStoreAppType>> GetStoreAppTypesAsync(IReadOnlyList<uint> appIds, CancellationToken ct)
+    {
+        if (appIds.Count == 0 || appIds.Any(id => id < 1)) throw new ArgumentOutOfRangeException(nameof(appIds));
+        try
+        {
+            using var response = await _http.GetAsync(BuildStoreItemsUri(appIds), HttpCompletionOption.ResponseHeadersRead, ct);
+            if (response.StatusCode != HttpStatusCode.OK)
+            {
+                _logger.LogInformation("Steam store type lookup returned status {StatusCode}.", (int)response.StatusCode);
+                return new Dictionary<uint, SteamStoreAppType>();
+            }
+            if (response.Content.Headers.ContentLength > MaxStoreItemsBytes) return new Dictionary<uint, SteamStoreAppType>();
+
+            var bytes = await response.Content.ReadAsByteArrayAsync(ct);
+            if (bytes.Length > MaxStoreItemsBytes) return new Dictionary<uint, SteamStoreAppType>();
+            return ParseStoreAppTypes(bytes);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return new Dictionary<uint, SteamStoreAppType>();
+        }
+        catch (HttpRequestException)
+        {
+            return new Dictionary<uint, SteamStoreAppType>();
+        }
+    }
+
+    // {"response":{"store_items":[{"appid":5198350,"success":1,"type":1,...}]}}
+    // type 1 is a demo; any other type of a found item is not. Items Steam did not find
+    // (success != 1), items without a type and malformed payloads are left out (unknown).
+    internal static IReadOnlyDictionary<uint, SteamStoreAppType> ParseStoreAppTypes(ReadOnlySpan<byte> json)
+    {
+        var result = new Dictionary<uint, SteamStoreAppType>();
+        try
+        {
+            using var document = JsonDocument.Parse(json.ToArray());
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("response", out var body)
+                || body.ValueKind != JsonValueKind.Object
+                || !body.TryGetProperty("store_items", out var items)
+                || items.ValueKind != JsonValueKind.Array)
+                return result;
+
+            foreach (var item in items.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object
+                    || !item.TryGetProperty("appid", out var appIdElement) || !appIdElement.TryGetUInt32(out var appId) || appId < 1
+                    || !item.TryGetProperty("success", out var success) || !success.TryGetInt32(out var successCode) || successCode != 1
+                    || !item.TryGetProperty("type", out var type) || !type.TryGetInt32(out var typeCode))
+                    continue;
+                result[appId] = typeCode == StoreAppTypeDemo ? SteamStoreAppType.Demo : SteamStoreAppType.NotDemo;
+            }
+        }
+        catch (JsonException)
+        {
+            result.Clear();
+        }
+        catch (InvalidOperationException)
+        {
+            result.Clear();
+        }
+        return result;
+    }
+
     public async Task<IReadOnlyList<SteamOwnedGame>> GetOwnedGamesAsync(SteamOwnedGamesQuery query, CancellationToken ct)
     {
         var options = _options.CurrentValue;
