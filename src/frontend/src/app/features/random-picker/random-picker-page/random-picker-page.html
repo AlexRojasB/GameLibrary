@@ -160,7 +160,7 @@
     } @else if (currentResult(); as result) {
       <article class="random-picker-card random-picker-card--current" aria-label="Current pick">
       <app-cover-image class="random-picker-card__cover" imageClass="random-picker-card__cover"
-        [coverImageUrl]="result.coverImageUrl" [coverUploadId]="result.coverUploadId" [alt]="result.name + ' cover'" />
+        [coverImageUrl]="result.coverImageUrl" [coverUploadId]="result.coverUploadId" [alt]="result.name + ' cover'" [name]="result.name" />
       <div class="random-picker-card__title-row">
         <h2>{{ result.name }}</h2>
         <span class="game-type-chip">{{ result.gameType === 'VideoGame' ? 'Video game' : 'Board game' }}</span>
