@@ -22,7 +22,7 @@
                 @if (slot.item; as item) {
                   <div class="home__selected">
                     <app-cover-image [coverImageUrl]="item.coverImageUrl" [coverUploadId]="item.coverUploadId"
-                      [alt]="item.name + ' cover'" />
+                      [alt]="item.name + ' cover'" [name]="item.name" />
                     <div class="home__selected-info">
                       <p class="home__selected-name">{{ item.name }}</p>
                       <button type="button" class="button button--secondary" (click)="logPlayTime(item)"

@@ -40,7 +40,7 @@
       @for (game of boardGames(); track game.id) {
         <li class="board-games__item">
           <div class="board-games__item-cover">
-            <app-cover-image [coverImageUrl]="game.coverImageUrl" [coverUploadId]="game.coverUploadId" alt="" />
+            <app-cover-image [coverImageUrl]="game.coverImageUrl" [coverUploadId]="game.coverUploadId" alt="" [name]="game.name" />
           </div>
           <div class="board-games__item-info">
             <strong>{{ game.name }}</strong>

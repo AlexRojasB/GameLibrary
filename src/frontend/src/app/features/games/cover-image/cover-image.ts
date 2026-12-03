@@ -16,6 +16,9 @@ export class CoverImage implements AfterViewInit, OnDestroy {
   readonly coverUploadId = input<string | null>(null);
   readonly alt = input('');
   readonly imageClass = input('');
+  /** Game name: the no-cover placeholder shows its initials (GL-34). */
+  readonly name = input('');
+  protected readonly initials = computed(() => coverInitials(this.name()));
 
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly auth = inject(AuthService);
@@ -142,4 +145,12 @@ export class CoverImage implements AfterViewInit, OnDestroy {
     if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
     this.objectUrl = null;
   }
+}
+
+// GL-34: "Hollow Knight" -> "HK", "Celeste" -> "CE", so games without covers stay tellable apart.
+export function coverInitials(name: string): string {
+  const words = name.trim().split(/\s+/).map((word) => word.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean);
+  if (words.length === 0) return '';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
 }

@@ -13,7 +13,7 @@
         <li class="picker-insights__game random-picker-card--history">
           <button type="button" class="picker-insights__edit" (click)="editGame.emit(item)" [attr.aria-label]="'Edit ' + item.name">
             <app-cover-image class="picker-insights__cover" imageClass="picker-insights__cover"
-              [coverImageUrl]="item.coverImageUrl" [coverUploadId]="item.coverUploadId" [alt]="item.name + ' cover'" />
+              [coverImageUrl]="item.coverImageUrl" [coverUploadId]="item.coverUploadId" [alt]="item.name + ' cover'" [name]="item.name" />
             <span class="picker-insights__name">{{ item.name }}</span>
           </button>
         </li>
@@ -40,15 +40,19 @@
           @if (round.selected; as selected) {
             <li class="picker-insights__game picker-insights__game--selected">
               <app-cover-image class="picker-insights__cover" imageClass="picker-insights__cover"
-                [coverImageUrl]="selected.coverImageUrl" [coverUploadId]="selected.coverUploadId" [alt]="selected.name + ' cover'" />
+                [coverImageUrl]="selected.coverImageUrl" [coverUploadId]="selected.coverUploadId" [alt]="selected.name + ' cover'" [name]="selected.name" />
               <span class="picker-insights__name">{{ selected.name }}</span>
+              <span class="picker-insights__tag picker-insights__tag--selected">✓ Selected</span>
             </li>
           }
           @for (game of round.others; track game.attempt) {
             <li class="picker-insights__game" [class.picker-insights__game--skipped]="game.disposition === 'Skipped'">
               <app-cover-image class="picker-insights__cover" imageClass="picker-insights__cover"
-                [coverImageUrl]="game.coverImageUrl" [coverUploadId]="game.coverUploadId" [alt]="game.name + ' cover'" />
+                [coverImageUrl]="game.coverImageUrl" [coverUploadId]="game.coverUploadId" [alt]="game.name + ' cover'" [name]="game.name" />
               <span class="picker-insights__name">{{ game.name }}</span>
+              @if (game.disposition === 'Skipped') {
+                <span class="picker-insights__tag">✕ Skipped</span>
+              }
             </li>
           }
         </ol>
@@ -99,7 +103,7 @@
                   @for (game of s[list.key]; track game.libraryEntryId) {
                     <li class="picker-stats__game">
                       <app-cover-image class="picker-stats__cover" imageClass="picker-stats__cover"
-                        [coverImageUrl]="game.coverImageUrl" [coverUploadId]="game.coverUploadId" [alt]="game.name + ' cover'" />
+                        [coverImageUrl]="game.coverImageUrl" [coverUploadId]="game.coverUploadId" [alt]="game.name + ' cover'" [name]="game.name" />
                       <span class="picker-stats__name">
                         {{ game.name }}
                         @if (game.removed) { <small>Removed from library</small> }

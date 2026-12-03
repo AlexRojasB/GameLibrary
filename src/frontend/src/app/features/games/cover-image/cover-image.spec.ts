@@ -283,3 +283,13 @@ describe('CoverImage', () => {
     http.expectOne(contentUrl()).flush(new Blob());
   });
 });
+
+describe('coverInitials', () => {
+  it('uses the first letters of the first two words, or two letters of one word', async () => {
+    const { coverInitials } = await import('./cover-image');
+    expect(coverInitials('Hollow Knight')).toBe('HK');
+    expect(coverInitials('Celeste')).toBe('CE');
+    expect(coverInitials("Baldur's Gate 3")).toBe('BG');
+    expect(coverInitials('  ')).toBe('');
+  });
+});

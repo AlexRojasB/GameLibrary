@@ -38,13 +38,13 @@
             <p>Verified SteamID64: <strong data-testid="verified-steam-id">{{ linking.review()!.steamId64 }}</strong></p>
             <p>Check the complete SteamID. Verification does not mean this is the account you intended.
               Nothing is linked until you confirm. Wrong account? Cancel and start again.</p>
-            <button class="btn btn--primary" (click)="linking.confirm()" [disabled]="linking.busy()">Confirm linking this Steam account</button>
+            <button class="button button--primary" (click)="linking.confirm()" [disabled]="linking.busy()">Confirm linking this Steam account</button>
           } @else {
             <p>{{ linking.busy() ? 'Checking Steam linking…' : 'No current confirmation is ready. Check linking status to review the durable result.' }}</p>
           }
           <div class="steam-card__actions">
-            <button class="btn btn--secondary" (click)="linking.refresh()" [disabled]="linking.busy()">Check linking status</button>
-            <button class="btn btn--secondary" (click)="linking.cancel()" [disabled]="linking.busy()">Cancel linking</button>
+            <button class="button button--secondary" (click)="linking.refresh()" [disabled]="linking.busy()">Check linking status</button>
+            <button class="button button--secondary" (click)="linking.cancel()" [disabled]="linking.busy()">Cancel linking</button>
           </div>
         </section>
       }
@@ -64,11 +64,14 @@
           <h2>Linked Steam Account</h2>
           <span class="steam-card__steamid">SteamID64: {{ status()!.steamId64 }}</span>
         </div>
+        @if (status()!.linkedAt) {
+          <p class="steam-card__linked-at">Linked on {{ status()!.linkedAt | date: 'mediumDate' }}</p>
+        }
         <div class="steam-card__actions">
-          <button class="btn btn--primary" (click)="onPreview()" [disabled]="!status()!.importAvailable || previewing() || importing() || unlinking()">
+          <button class="button button--primary" (click)="onPreview()" [disabled]="!status()!.importAvailable || previewing() || importing() || unlinking()">
             {{ previewing() ? 'Syncing…' : 'Sync with Steam' }}
           </button>
-          <button class="btn btn--danger" (click)="onUnlink()" [disabled]="unlinking() || importing() || previewing() || linking.busy()">
+          <button class="button button--danger" (click)="onUnlink()" [disabled]="unlinking() || importing() || previewing() || linking.busy()">
             {{ unlinking() ? 'Unlinking…' : 'Unlink' }}
           </button>
         </div>
@@ -79,7 +82,7 @@
         @if (canLink()) {
           <p>Starting a new link replaces any unfinished request for your account, including in another tab or browser.
             Complete Steam verification in this tab, then return here for an explicit account review.</p>
-          <button class="btn btn--primary" (click)="onLink()" [disabled]="linking.busy()">{{ linking.handle() ? 'Start again with Steam' : 'Link Steam account' }}</button>
+          <button class="button button--primary" (click)="onLink()" [disabled]="linking.busy()">{{ linking.handle() ? 'Start again with Steam' : 'Link Steam account' }}</button>
         } @else {
           <p>New Steam links are unavailable. You can continue managing your games manually.</p>
         }
@@ -98,7 +101,7 @@
         <div class="steam-preview__header">
           <h2>New on Steam</h2>
           <button
-            class="btn btn--secondary"
+            class="button button--secondary"
             (click)="onToggleAll()"
             [disabled]="importing() || previewing() || unlinking()"
           >
@@ -155,7 +158,7 @@
           }
         </div>
         <button
-          class="btn btn--primary"
+          class="button button--primary"
           (click)="onImport()"
           [disabled]="importing() || previewing() || unlinking() || !hasSelectedSelectable()"
         >

@@ -1,4 +1,5 @@
 import { Component, computed, DestroyRef, effect, HostListener, inject, OnDestroy, OnInit, signal, untracked } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -17,6 +18,7 @@ import { steamPlaytimeText } from '../../games/steam-playtime';
   selector: 'app-steam-page',
   templateUrl: './steam-page.html',
   styleUrl: './steam-page.scss',
+  imports: [DatePipe],
 })
 export class SteamPage implements OnInit, OnDestroy {
   protected readonly maxImportGames = 100;

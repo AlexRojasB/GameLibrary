@@ -6,6 +6,7 @@ import { takeUntil } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { CoverImage } from '../../games/cover-image/cover-image';
+import { GAME_STATUSES, GameStatusLabelPipe } from '../../games/game-status';
 import { Genre } from '../../games/genres';
 import { GenresService } from '../../games/genres.service';
 import { editRequestState } from '../../games/edit-request';
@@ -23,7 +24,6 @@ import { LibraryService } from '../library.service';
 import { libraryGameSteamPlaytime } from '../../games/steam-playtime';
 
 const ACQUISITION_STATUSES: AcquisitionStatus[] = ['Owned', 'Wishlist', 'Interested'];
-const GAME_STATUSES: GameStatus[] = ['Backlog', 'Playing', 'Completed', 'Abandoned', 'WantToPlay'];
 const INTERACTION_TYPES: InteractionType[] = ['Cooperative', 'Competitive'];
 const SORTS: { value: LibrarySort; label: string }[] = [
   { value: 'NameAsc', label: 'Name A-Z' },
@@ -35,7 +35,7 @@ const SORTS: { value: LibrarySort; label: string }[] = [
 
 @Component({
   selector: 'app-library-page',
-  imports: [RouterLink, LogPlayDialog, CoverImage],
+  imports: [RouterLink, LogPlayDialog, CoverImage, GameStatusLabelPipe],
   templateUrl: './library-page.html',
   styleUrl: './library-page.scss',
 })

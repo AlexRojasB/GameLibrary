@@ -87,7 +87,7 @@
       <select id="game-form-status" formControlName="gameStatus">
         <option [ngValue]="null">Not set</option>
         @for (status of gameStatuses; track status) {
-          <option [ngValue]="status">{{ status }}</option>
+          <option [ngValue]="status">{{ status | gameStatusLabel }}</option>
         }
       </select>
 

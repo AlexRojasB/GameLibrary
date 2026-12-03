@@ -18,7 +18,10 @@
       </nav>
 
       <div class="app-shell__account">
-        <a routerLink="/account" routerLinkActive="is-active" [attr.aria-label]="'Account settings for ' + email()">{{ email() || 'Account' }}</a>
+        <a class="app-shell__account-link" routerLink="/account" routerLinkActive="is-active" [attr.aria-label]="'Account settings for ' + email()">
+          <span class="app-shell__avatar" aria-hidden="true">{{ accountInitial() }}</span>
+          <span class="app-shell__email">{{ email() || 'Account' }}</span>
+        </a>
         <button type="button" class="button button--ghost" (click)="onLogout()" [disabled]="signingOut()">
           {{ signingOut() ? 'Signing out...' : 'Log out' }}
         </button>
@@ -40,10 +43,26 @@
   </main>
   @if (showShell) {
     <nav class="app-shell__mobile-nav" aria-label="Primary navigation">
-      <a routerLink="/" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
-      <a routerLink="/library" routerLinkActive="is-active">Library</a>
-      <a routerLink="/random-picker" routerLinkActive="is-active">Pick</a>
-      <a routerLink="/manage" [class.is-active]="isManageActive()">Manage</a>
+      <a routerLink="/" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-5.5h-5V21H5a1 1 0 0 1-1-1z" /></svg>
+        <span>Home</span>
+      </a>
+      <a routerLink="/library" routerLinkActive="is-active">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3v16H5zM10 4h3v16h-3zM15.2 4.6l2.9-.8 3.9 15.4-2.9.8z" /></svg>
+        <span>Library</span>
+      </a>
+      <a routerLink="/random-picker" routerLinkActive="is-active">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5" fill="none" stroke-width="2" /><circle cx="9" cy="9" r="1.3" /><circle cx="15" cy="15" r="1.3" /><circle cx="15" cy="9" r="1.3" /><circle cx="9" cy="15" r="1.3" /></svg>
+        <span>Pick</span>
+      </a>
+      <a routerLink="/play-log" routerLinkActive="is-active">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke-width="2" /><path d="M12 7.5V12l3 2" fill="none" stroke-width="2" /></svg>
+        <span>Play Log</span>
+      </a>
+      <a routerLink="/manage" [class.is-active]="isManageActive()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg>
+        <span>Manage</span>
+      </a>
     </nav>
   }
   @defer (on idle) {
