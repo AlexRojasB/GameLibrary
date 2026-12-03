@@ -39,6 +39,11 @@ public sealed class E2eSteamClient : ISteamClient
             _ => [],
         });
 
+    // E2E never contacts the Steam store; AppID 1500 is the fixture demo (spec 032).
+    public Task<IReadOnlyDictionary<uint, SteamStoreAppType>> GetStoreAppTypesAsync(IReadOnlyList<uint> appIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<uint, SteamStoreAppType>>(appIds.ToDictionary(
+            appId => appId, appId => appId == 1500 ? SteamStoreAppType.Demo : SteamStoreAppType.NotDemo));
+
     public Task<IReadOnlyList<SteamOwnedGame>> GetOwnedGamesAsync(SteamOwnedGamesQuery query, CancellationToken ct)
     {
         IReadOnlyList<SteamOwnedGame> games =
@@ -46,6 +51,7 @@ public sealed class E2eSteamClient : ISteamClient
             new(570, "Dota 2", 1234, null, null),
             new(730, "Counter-Strike 2", 456, null, null),
             new(440, "Team Fortress 2", 789, null, null),
+            new(1500, "Starfall Trial", 15, null, null),
         ];
 
         if (query.AppIdsFilter is { Count: > 0 })

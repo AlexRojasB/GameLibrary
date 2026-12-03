@@ -67,10 +67,10 @@ public sealed class SteamStoreGenresTests
         Assert.Null(await Create(new StubHandler(_ => Json(big))).GetStoreGenresAsync(570, default));
     }
 
-    private static HttpResponseMessage Json(string body) =>
+    internal static HttpResponseMessage Json(string body) =>
         new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
-    private static SteamClient Create(HttpMessageHandler handler) =>
+    internal static SteamClient Create(HttpMessageHandler handler) =>
         new(new HttpClient(handler), new StaticOptions(), NullLogger<SteamClient>.Instance);
 
     private sealed class StaticOptions : IOptionsMonitor<SteamOptions>
@@ -80,7 +80,7 @@ public sealed class SteamStoreGenresTests
         public IDisposable? OnChange(Action<SteamOptions, string?> listener) => null;
     }
 
-    private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    internal sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {
         public List<HttpRequestMessage> Requests { get; } = [];
 
@@ -89,5 +89,69 @@ public sealed class SteamStoreGenresTests
             Requests.Add(request);
             return Task.FromResult(respond(request));
         }
+    }
+}
+
+public sealed class SteamStoreAppTypesTests
+{
+    [Fact]
+    public async Task Requests_fixed_store_browse_url_with_only_appids()
+    {
+        var handler = new SteamStoreGenresTests.StubHandler(_ => SteamStoreGenresTests.Json("""{"response":{"store_items":[]}}"""));
+
+        await SteamStoreGenresTests.Create(handler).GetStoreAppTypesAsync([5198350, 570], default);
+
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/", request.RequestUri!.GetLeftPart(UriPartial.Path));
+        var input = Uri.UnescapeDataString(request.RequestUri.Query["?input_json=".Length..]);
+        Assert.Equal("""{"ids":[{"appid":5198350},{"appid":570}],"context":{"language":"english","country_code":"US"},"data_request":{}}""", input);
+        Assert.DoesNotContain("key=", request.RequestUri.Query);
+    }
+
+    [Fact]
+    public void Parses_demo_and_other_types_and_skips_unknown_items()
+    {
+        var body = """
+            {"response":{"store_items":[
+              {"appid":5198350,"success":1,"type":1,"name":"Tavernia Demo"},
+              {"appid":1091500,"success":1,"type":0},
+              {"appid":4,"success":1,"type":4},
+              {"appid":5,"success":1},
+              {"id":999,"appid":0,"success":15},
+              {"appid":6,"success":15,"type":1},
+              "junk"
+            ]}}
+            """;
+
+        var types = SteamClient.ParseStoreAppTypes(Encoding.UTF8.GetBytes(body));
+
+        Assert.Equal(new Dictionary<uint, SteamStoreAppType>
+        {
+            [5198350] = SteamStoreAppType.Demo,
+            [1091500] = SteamStoreAppType.NotDemo,
+            [4] = SteamStoreAppType.NotDemo,
+        }, types);
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("null")]
+    [InlineData("""{"response":{}}""")]
+    [InlineData("""{"response":{"store_items":{}}}""")]
+    public void Malformed_payloads_are_unknown(string body)
+    {
+        Assert.Empty(SteamClient.ParseStoreAppTypes(Encoding.UTF8.GetBytes(body)));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task Non_ok_status_and_network_failures_are_unknown(HttpStatusCode status)
+    {
+        var handler = new SteamStoreGenresTests.StubHandler(_ => new HttpResponseMessage(status) { Content = new ByteArrayContent([]) });
+        Assert.Empty(await SteamStoreGenresTests.Create(handler).GetStoreAppTypesAsync([570], default));
+        var failing = new SteamStoreGenresTests.StubHandler(_ => throw new HttpRequestException("down"));
+        Assert.Empty(await SteamStoreGenresTests.Create(failing).GetStoreAppTypesAsync([570], default));
     }
 }

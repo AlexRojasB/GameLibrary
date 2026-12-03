@@ -1069,6 +1069,88 @@ public sealed class SteamEndpointTests : IClassFixture<SteamTestFactory>, IAsync
         Assert.Empty(_factory.FakeSteam.ArtLookups);
     }
 
+    #region Steam demos (spec 032)
+
+    [Fact]
+    public async Task Preview_marks_demos_from_store_metadata_with_name_fallback()
+    {
+        var sub = NewSub();
+        await LinkSteamAccount(sub);
+        _factory.FakeSteam.SetOwnedGames([
+            new SteamOwnedGame(10, "Starfall Trial", 5, null, null),
+            new SteamOwnedGame(20, "Demolition Crew", 5, null, null),
+            new SteamOwnedGame(30, "Tavernia Demo", 5, null, null),
+            new SteamOwnedGame(40, "Demon Hunter", 5, null, null),
+            new SteamOwnedGame(50, "Puzzle Box Demo", 5, null, null),
+        ]);
+        // Steam knows 10 (demo), 20 and 50 (not demos); 30 and 40 are unknown and fall back to the name.
+        _factory.FakeSteam.StoreAppTypes = appId => appId switch
+        {
+            10 => SteamStoreAppType.Demo,
+            20 or 50 => SteamStoreAppType.NotDemo,
+            _ => null,
+        };
+
+        var body = await (await ClientFor(sub).PostAsync("/steam/library/preview", null)).Content.ReadFromJsonAsync<JsonElement>();
+
+        var isDemo = body.GetProperty("candidates").EnumerateArray()
+            .ToDictionary(c => c.GetProperty("steamAppId").GetInt64(), c => c.GetProperty("isDemo").GetBoolean());
+        Assert.Equal(new Dictionary<long, bool> { [10] = true, [20] = false, [30] = true, [40] = false, [50] = false }, isDemo);
+    }
+
+    [Fact]
+    public async Task Import_excludes_demos_by_default_and_reports_them()
+    {
+        var sub = NewSub();
+        await LinkSteamAccount(sub);
+        _factory.FakeSteam.SetOwnedGames([
+            new SteamOwnedGame(570, "Dota 2", 123, null, null),
+            new SteamOwnedGame(10, "Starfall Trial", 5, null, null),
+            new SteamOwnedGame(30, "Tavernia Demo", 5, null, null),
+        ]);
+        _factory.FakeSteam.StoreAppTypes = appId => appId == 10 ? SteamStoreAppType.Demo : appId == 570 ? SteamStoreAppType.NotDemo : null;
+
+        var response = await ClientFor(sub).PostAsJsonAsync("/steam/library/import", new { steamAppIds = new long[] { 570, 10, 30 } });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal([570L], body.GetProperty("imported").EnumerateArray().Select(i => i.GetProperty("steamAppId").GetInt64()));
+        Assert.Equal([10L, 30L], body.GetProperty("excludedDemos").EnumerateArray().Select(i => i.GetInt64()));
+        Assert.Equal(0, body.GetProperty("invalid").GetArrayLength());
+        Assert.Equal(0, body.GetProperty("unavailable").GetArrayLength());
+        await using var db = CreateDbContext();
+        var library = await db.Libraries.SingleAsync(l => l.UserId == sub);
+        Assert.Equal([570L], await db.LibraryEntries.Where(e => e.LibraryId == library.Id).Select(e => e.SteamAppId!.Value).ToListAsync());
+        // Excluded demos are never looked up for artwork or genres.
+        Assert.DoesNotContain(10u, _factory.FakeSteam.GenreLookups);
+        Assert.DoesNotContain(30u, _factory.FakeSteam.GenreLookups);
+    }
+
+    [Fact]
+    public async Task Import_with_include_demos_imports_them_as_regular_steam_games()
+    {
+        var sub = NewSub();
+        await LinkSteamAccount(sub);
+        _factory.FakeSteam.SetOwnedGames([new SteamOwnedGame(10, "Starfall Trial", 5, null, null)]);
+        _factory.FakeSteam.StoreAppTypes = _ => SteamStoreAppType.Demo;
+        var client = ClientFor(sub);
+
+        var response = await client.PostAsJsonAsync("/steam/library/import", new { steamAppIds = new long[] { 10 }, includeDemos = true });
+
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(10, body.GetProperty("imported")[0].GetProperty("steamAppId").GetInt64());
+        Assert.Equal(0, body.GetProperty("excludedDemos").GetArrayLength());
+        Assert.Empty(_factory.FakeSteam.AppTypeLookups);
+
+        // A demo already in the Library is reported as already imported, never excluded.
+        var again = await (await client.PostAsJsonAsync("/steam/library/import", new { steamAppIds = new long[] { 10 } }))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal([10L], again.GetProperty("alreadyImported").EnumerateArray().Select(i => i.GetInt64()));
+        Assert.Equal(0, again.GetProperty("excludedDemos").GetArrayLength());
+    }
+
+    #endregion
+
     #region Steam genres (spec 030) and playtime display data (GL-26)
 
     private static readonly Guid ActionGenre = GenresCatalog.All.Single(g => g.Name == "Action").Id;
