@@ -4,7 +4,7 @@ This is test tooling, not a third production application or a deployment image.
 It hosts the existing API through its HTTP test factory on **real Kestrel sockets**,
 with real PostgreSQL, the unchanged native processor and the **production Storage
 HTTP adapter**. A loopback HTTP fixture simulates only Storage protocol responses;
-JWT validation uses existing deterministic test keys, not real Supabase discovery.
+JWT validation uses existing deterministic test keys, not real Neon Auth keys.
 The final timer scenario reuses the existing manual-clock integration regression.
 
 Run from the repository with Docker, jq and the existing local
@@ -68,5 +68,5 @@ vendor's SIGTERM/kill grace, ingress/CDN/TLS configuration or service-manager po
 
 Full evidence, limitations and remaining operator requirements:
 [G06 report](../../specs/013-camera-cover-upload/g06-operational-verification.md).
-This tool does not prove real Supabase permissions and must never receive live
+This tool does not prove real Neon Storage permissions and must never receive live
 credentials, deploy, enable production uploads or provision remote resources.
