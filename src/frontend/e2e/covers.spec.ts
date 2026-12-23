@@ -4,6 +4,10 @@ import { coverFixture } from './cover-fixture';
 
 const api = 'http://127.0.0.1:5218';
 
+// Chromium runs canvas.toBlob() only in idle time, with fixed fallbacks of about 1s or
+// 6.7s when the page never idles. Opening and exporting a cover each chain two of them.
+const imageWork = { timeout: 20_000 };
+
 test.beforeEach(async ({ page, request }) => {
   const reset = await request.post(`${api}/e2e/reset`);
   expect(reset.status()).toBe(204);
@@ -251,13 +255,13 @@ async function editLocal(page: Page, dialog: Locator, square = false, camera = f
   const chooser = page.waitForEvent('filechooser');
   await action.click();
   await (await chooser).setFiles(coverFixture(square));
-  await expect(dialog.getByRole('region', { name: 'Edit local cover', exact: true })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Use image', exact: true })).toBeEnabled();
+  await expect(dialog.getByRole('region', { name: 'Edit local cover', exact: true })).toBeVisible(imageWork);
+  await expect(dialog.getByRole('button', { name: 'Use image', exact: true })).toBeEnabled(imageWork);
 }
 
 async function useImage(dialog: Locator) {
   await dialog.getByRole('button', { name: 'Use image', exact: true }).click();
-  await expect(dialog.getByRole('region', { name: 'Edit local cover', exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole('region', { name: 'Edit local cover', exact: true })).toHaveCount(0, imageWork);
   await expect(dialog.locator('.cover-search__selected img')).toHaveAttribute('src', /^blob:/);
 }
 

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { email, password as syntheticPassword, mockAuthenticatedNavigation } from './fixtures/authenticated-navigation';
+import { expectTouchTarget } from './touch-target';
 
 test('shows/hides existing passwords with keyboard controls and submits only on explicit sign in', async ({ page, context }) => {
   const fixture = await mockAuthenticatedNavigation(context);
@@ -42,9 +43,7 @@ test('shows/hides existing passwords with keyboard controls and submits only on 
     await expect(password).toHaveValue(syntheticPassword);
     await expect(password).toHaveAttribute('autocomplete', autocomplete);
 
-    const box = await hide.boundingBox();
-    expect(box!.height).toBeGreaterThanOrEqual(44);
-    expect(box!.width).toBeGreaterThanOrEqual(44);
+    await expectTouchTarget(hide);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await hide.press('Space');
     await expect(password).toHaveAttribute('type', 'password');

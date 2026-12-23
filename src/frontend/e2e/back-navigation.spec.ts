@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { expectTouchTarget } from './touch-target';
+
 // Navigation-only browser coverage. Existing E2E Auth storage is seeded and API
 // reads are mocked: no database, mutation, real account, Steam or hosted Auth call.
 async function prepare(page: Page) {
@@ -38,10 +40,9 @@ test('returns from a catalog to Library, retains Forward, and handles a new hist
   await expect(back).toBeVisible();
   await expect(page.locator('app-back-button')).toHaveCount(1);
   const length = await page.evaluate(() => history.length);
-  const box = await back.boundingBox();
-  expect(box!.height).toBeGreaterThanOrEqual(44);
-  expect(box!.x).toBeGreaterThanOrEqual(0);
-  expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  const box = await expectTouchTarget(back, ['height']);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   await back.focus();
   await expect(back).toBeFocused();
   await page.keyboard.press('Enter');

@@ -186,9 +186,18 @@ test('classifies games, filters the Library, and preserves family picker history
   await page.getByLabel('Family friendly only').uncheck();
   await expect(page.locator('.random-picker-card--history')).toHaveCount(1);
   await page.getByLabel('Family friendly only').check();
-  const videoRecovery = page.waitForResponse(r => r.request().method() === 'GET' && r.url().endsWith('/random-picker/rounds/VideoGames'));
+  // Read the real server body before releasing it to the page: Chromium can drop a
+  // response body before Playwright asks for it ("No data found for resource").
+  let recovered: { filters: { familyFriendlyOnly: boolean } } | undefined;
+  await page.route('**/random-picker/rounds/VideoGames', async (route) => {
+    if (route.request().method() !== 'GET') { await route.continue(); return; }
+    const response = await route.fetch();
+    recovered = await response.json();
+    await route.fulfill({ response });
+  });
   await page.getByLabel('Mode').selectOption('VideoGames');
-  expect((await (await videoRecovery).json()).filters.familyFriendlyOnly).toBe(false);
+  await expect.poll(() => recovered?.filters.familyFriendlyOnly).toBe(false);
+  await page.unroute('**/random-picker/rounds/VideoGames');
   await expect(page.getByLabel('Mode')).toHaveValue('VideoGames');
   await expect(page.getByRole('button', { name: 'Pick a game', exact: true })).toBeEnabled();
   await expect(page.getByLabel('Family friendly only')).not.toBeChecked();
