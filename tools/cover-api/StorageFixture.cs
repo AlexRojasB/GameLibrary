@@ -54,11 +54,13 @@ internal sealed class StorageFixture : IAsyncDisposable
         _host.MapPut("/game-covers/{**key}", async (string key, HttpContext context) =>
         {
             Interlocked.Increment(ref Writes);
+            // Active only once the body has arrived: a disconnect while it is still being
+            // received surfaces as an I/O error, so it would not count as a cancellation.
+            using var bytes = new MemoryStream();
+            await context.Request.Body.CopyToAsync(bytes, context.RequestAborted);
             Interlocked.Increment(ref ActiveWrites);
             try
             {
-                using var bytes = new MemoryStream();
-                await context.Request.Body.CopyToAsync(bytes, context.RequestAborted);
                 if (bytes.Length > 2097152 || context.Request.Headers.IfNoneMatch != "*"
                     || context.Request.ContentType != "image/jpeg") return Results.StatusCode(400);
                 if (WritesBlocked is { } block) await block.Task.WaitAsync(context.RequestAborted);
