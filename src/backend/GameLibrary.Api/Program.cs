@@ -17,7 +17,6 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -64,8 +63,8 @@ if (fakeCovers)
 }
 else
 {
-    builder.Services.AddHttpClient<ICoverStorage, SupabaseCoverStorage>(client => client.Timeout = TimeSpan.FromSeconds(15))
-        .ConfigurePrimaryHttpMessageHandler(SupabaseCoverStorage.CreateHttpMessageHandler)
+    builder.Services.AddHttpClient<ICoverStorage, S3CoverStorage>(client => client.Timeout = TimeSpan.FromSeconds(15))
+        .ConfigurePrimaryHttpMessageHandler(S3CoverStorage.CreateHttpMessageHandler)
         .RemoveAllLoggers();
 }
 var connectionStringName = e2eModeEnabled ? "E2E" : "Default";
@@ -111,7 +110,7 @@ builder.Services.AddRateLimiter(options =>
     SteamLinkHttp.ConfigureLimits(options);
     options.AddPolicy("CoverImageSearch", context =>
         RateLimitPartition.GetFixedWindowLimiter(
-            context.User.GetSupabaseUserId() ?? "anonymous",
+            context.User.GetUserId() ?? "anonymous",
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 10,
@@ -121,7 +120,7 @@ builder.Services.AddRateLimiter(options =>
             }));
     options.AddPolicy("Steam", context =>
         RateLimitPartition.GetFixedWindowLimiter(
-            context.User.GetSupabaseUserId() ?? "anonymous",
+            context.User.GetUserId() ?? "anonymous",
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = e2eModeEnabled ? 20 : 5,
@@ -160,7 +159,7 @@ builder.Services
         {
             OnTokenValidated = context =>
             {
-                if (context.Principal?.GetSupabaseUserId() is null)
+                if (context.Principal?.GetUserId() is null)
                     context.Fail("A usable subject claim is required.");
                 return Task.CompletedTask;
             },
@@ -173,14 +172,7 @@ builder.Services
         }
         else
         {
-            options.TokenValidationParameters.ValidAudiences = builder.Configuration
-                .GetSection("Authentication:Schemes:Bearer:TokenValidationParameters:ValidAudiences")
-                .Get<string[]>();
-            options.TokenValidationParameters.ValidAlgorithms =
-            [
-                SecurityAlgorithms.EcdsaSha256,
-                SecurityAlgorithms.RsaSha256,
-            ];
+            NeonAuth.Configure(options, builder.Configuration);
         }
     });
 builder.Services.AddAuthorization();

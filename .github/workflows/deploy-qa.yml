@@ -1,8 +1,8 @@
 name: Deploy QA
 
 # Every push (merge) to `qa` deploys that exact commit to the EXISTING QA
-# services only: Railway API, then the Vercel frontend alias. Neon migrations and
-# Supabase settings stay manual. Production is never targeted.
+# services only: Railway API, then the Vercel frontend alias. Neon migrations,
+# Auth and Storage settings stay manual. Production is never targeted.
 on:
   push:
     branches: [qa]
@@ -154,10 +154,11 @@ jobs:
           main=$(grep -oE 'main-[A-Z0-9]+\.js' index.html | head -1 || true)
           if [ -n "$main" ]; then curl -fsS "https://$QA_WEB_ALIAS/$main" > main.js || ok=false; else ok=false; fi
           grep -q 'game-library-qa-api-qa.up.railway.app' main.js 2>/dev/null || ok=false
-          if grep -q 'iramzxpjbnldhebykzhx' main.js 2>/dev/null; then ok=false; fi
+          # Signed out, Neon Auth answers exactly `null` through the same-origin function.
+          [ "$(curl -fsS "https://$QA_WEB_ALIAS/api/auth/get-session")" = null ] || ok=false
           curl -fsSI "https://$QA_WEB_ALIAS/ngsw.json" | grep -i '^cache-control' || ok=false
           if [ "$ok" != true ]; then
-            echo "::error::Served QA bundle failed checks (QA API origin, no dev Supabase project, ngsw headers)."
+            echo "::error::Served QA bundle failed checks (QA API origin, Neon Auth through /api/auth, ngsw headers)."
             if [ -n "$prev" ]; then
               npx --yes "$VERCEL_CLI" alias set "$prev" "$QA_WEB_ALIAS" --token "$VERCEL_TOKEN"
               echo "Alias rolled back to $prev"

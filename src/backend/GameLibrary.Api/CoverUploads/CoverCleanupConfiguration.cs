@@ -15,7 +15,8 @@ public static class CoverCleanupConfiguration
         {
             if (configuration.GetValue<bool>("CoverUploads:Enabled")
                 || !string.IsNullOrEmpty(configuration["CoverUploads:StorageBaseUrl"])
-                || !string.IsNullOrEmpty(configuration["CoverUploads:StorageCredential"]))
+                || !string.IsNullOrEmpty(configuration["CoverUploads:StorageAccessKeyId"])
+                || !string.IsNullOrEmpty(configuration["CoverUploads:StorageSecretAccessKey"]))
                 throw new InvalidOperationException("Private QA cleanup opt-out requires uploads disabled and no Storage base or credential.");
 
             // Operator must independently establish zero managed-cover rows/references.

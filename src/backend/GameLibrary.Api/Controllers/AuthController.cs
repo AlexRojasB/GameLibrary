@@ -16,7 +16,7 @@ public class AuthController : ControllerBase
     [HttpGet("me")]
     public IActionResult Me()
     {
-        var userId = User.GetSupabaseUserId();
+        var userId = User.GetUserId();
         if (userId is null)
         {
             return Unauthorized();

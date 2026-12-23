@@ -4,7 +4,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { createTestSession } from '../../../core/auth/testing/supabase-client.mock';
+import { createTestSession } from '../../../core/auth/testing/auth-client.mock';
 import { CoverSave, coverUpdateFor, metadataChanged } from './cover-save';
 import { CoverReference, CoverUpdate, CoverUploadStatus } from './cover-types';
 
@@ -78,8 +78,9 @@ describe('CoverSave lifecycle', () => {
     requests.expectOne('/write').flush({}, { status: 503, statusText: 'Unknown' });
     expect(save.phase()).toBe('unknown');
   }
+  let logins = 0;
   function newSession(id = 'a') {
-    const value = createTestSession();
+    const value = createTestSession({ id: `session-${++logins}` });
     return { ...value, user: { ...value.user, id } };
   }
   function loginAgain(): void {
@@ -139,13 +140,12 @@ describe('CoverSave lifecycle', () => {
     requests.expectNone((req) => req.method === 'DELETE');
   });
 
-  it('preserves uncertain-save recovery and its same handle across a normal Supabase token refresh', () => {
-    const token = (revision: number) => `header.${btoa(JSON.stringify({ session_id: '11111111-1111-4111-8111-111111111111', iat: revision }))}.signature`;
-    session.set(createTestSession({ access_token: token(1) }));
+  it('preserves uncertain-save recovery and its same handle across a normal token renewal', () => {
+    session.set(createTestSession());
     TestBed.tick();
     unknownFailure();
     const originalAccount = save.account();
-    session.set(createTestSession({ access_token: token(2), refresh_token: 'rotated-refresh-token' }));
+    session.set(createTestSession({ access_token: 'renewed-token' }));
     TestBed.tick();
     expect(save.account()).toBe(originalAccount);
     expect(save.phase()).toBe('unknown');

@@ -25,7 +25,7 @@ public sealed class GameCoversController(CoverUploadService covers) : Controller
             present = true;
             command = property.Value;
         }
-        return Ok(await covers.UpdateCoverAsync(User.GetSupabaseUserId()!, gameId,
+        return Ok(await covers.UpdateCoverAsync(User.GetUserId()!, gameId,
             CoverUpdateParser.Parse(command, isCreate: false), ct));
     }
 }

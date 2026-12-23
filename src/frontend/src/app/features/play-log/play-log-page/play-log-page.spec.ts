@@ -6,8 +6,8 @@ import { provideRouter, Router } from '@angular/router';
 
 import { authGuard } from '../../../core/auth/auth.guard';
 import { AuthService } from '../../../core/auth/auth.service';
-import { SUPABASE_CLIENT } from '../../../core/auth/supabase-client';
-import { createMockSupabase, createTestSession } from '../../../core/auth/testing/supabase-client.mock';
+import { AUTH_CLIENT } from '../../../core/auth/auth-client';
+import { createMockAuthClient, createTestSession } from '../../../core/auth/testing/auth-client.mock';
 import { routes } from '../../../app.routes';
 import { PlayLogEntry } from '../play-log';
 
@@ -43,14 +43,14 @@ const newerEntry: PlayLogEntry = {
 class LoginStub {}
 
 function configure(): { fixture: ComponentFixture<PlayLogPage>; httpMock: HttpTestingController } {
-  const mock = createMockSupabase(createTestSession());
+  const mock = createMockAuthClient(createTestSession());
   TestBed.configureTestingModule({
     imports: [PlayLogPage],
     providers: [
       provideRouter([{ path: 'login', component: LoginStub }]),
       provideHttpClient(),
       provideHttpClientTesting(),
-      { provide: SUPABASE_CLIENT, useValue: mock.client },
+      { provide: AUTH_CLIENT, useValue: mock.client },
     ],
   });
   const fixture = TestBed.createComponent(PlayLogPage);

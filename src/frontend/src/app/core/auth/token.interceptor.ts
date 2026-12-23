@@ -1,5 +1,6 @@
-import { HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject, InjectionToken } from '@angular/core';
+import { catchError, from, switchMap, throwError } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 
@@ -24,12 +25,16 @@ export function isApiOrigin(url: string, apiBaseUrl: string): boolean {
 }
 
 export const apiTokenInterceptor: HttpInterceptorFn = (req, next) => {
-  const auth = inject(AuthService);
   const apiBaseUrl = inject(API_BASE_URL);
-  const token = auth.accessToken();
+  if (!isApiOrigin(req.url, apiBaseUrl)) return next(req);
 
-  if (apiBaseUrl && token && isApiOrigin(req.url, apiBaseUrl)) {
-    return next(req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }));
-  }
-  return next(req);
+  const send = (token: string | null) =>
+    next(token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req);
+  const token = inject(AuthService).apiToken();
+  if (!(token instanceof Promise)) return send(token);
+  return from(token).pipe(
+    // Status 0, like any connection failure: a 401 would sign the user out.
+    catchError(() => throwError(() => new HttpErrorResponse({ status: 0, url: req.url }))),
+    switchMap(send),
+  );
 };

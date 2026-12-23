@@ -33,7 +33,7 @@ public sealed class SteamController : ControllerBase
     [Authorize]
     public async Task<IActionResult> Status(CancellationToken ct)
     {
-        var userId = User.GetSupabaseUserId();
+        var userId = User.GetUserId();
         if (userId is null)
         {
             return Unauthorized();
@@ -81,7 +81,7 @@ public sealed class SteamController : ControllerBase
     [Authorize]
     public async Task<IActionResult> Unlink(CancellationToken ct)
     {
-        var userId = User.GetSupabaseUserId();
+        var userId = User.GetUserId();
         if (userId is null)
         {
             return Unauthorized();
@@ -102,7 +102,7 @@ public sealed class SteamController : ControllerBase
     [EnableRateLimiting("Steam")]
     public async Task<IActionResult> Preview(CancellationToken ct)
     {
-        var userId = User.GetSupabaseUserId();
+        var userId = User.GetUserId();
         if (userId is null)
         {
             return Unauthorized();
@@ -141,7 +141,7 @@ public sealed class SteamController : ControllerBase
     [EnableRateLimiting("Steam")]
     public async Task<IActionResult> Import([FromBody] SteamImportRequest? request, CancellationToken ct)
     {
-        var userId = User.GetSupabaseUserId();
+        var userId = User.GetUserId();
         if (userId is null)
         {
             return Unauthorized();

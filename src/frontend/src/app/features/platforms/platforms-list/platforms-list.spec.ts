@@ -5,8 +5,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { SUPABASE_CLIENT } from '../../../core/auth/supabase-client';
-import { createMockSupabase, createTestSession } from '../../../core/auth/testing/supabase-client.mock';
+import { AUTH_CLIENT } from '../../../core/auth/auth-client';
+import { createMockAuthClient, createTestSession } from '../../../core/auth/testing/auth-client.mock';
 
 import { PlatformsList } from './platforms-list';
 
@@ -14,14 +14,14 @@ import { PlatformsList } from './platforms-list';
 class LoginStub {}
 
 function configure(): { fixture: ComponentFixture<PlatformsList>; httpMock: HttpTestingController } {
-  const mock = createMockSupabase(createTestSession());
+  const mock = createMockAuthClient(createTestSession());
   TestBed.configureTestingModule({
     imports: [PlatformsList],
     providers: [
       provideRouter([{ path: 'login', component: LoginStub }]),
       provideHttpClient(),
       provideHttpClientTesting(),
-      { provide: SUPABASE_CLIENT, useValue: mock.client },
+      { provide: AUTH_CLIENT, useValue: mock.client },
     ],
   });
   const fixture = TestBed.createComponent(PlatformsList);

@@ -4,7 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { getRememberedEmail, setRememberedEmail } from '../../../core/auth/remembered-account';
-import { isSessionRemembered } from '../../../core/auth/supabase-client';
+import { isSessionRemembered } from '../../../core/auth/session-storage';
 import { PasswordVisibilityIcon } from '../password-visibility-icon';
 
 @Component({

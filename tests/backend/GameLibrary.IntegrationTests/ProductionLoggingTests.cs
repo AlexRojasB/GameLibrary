@@ -61,7 +61,7 @@ public sealed class ProductionLoggingTests
             "Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerHandler",
             "Microsoft.EntityFrameworkCore.Query",
             "GameLibrary.Api.Steam.SteamClient",
-            "GameLibrary.Api.CoverUploads.SupabaseCoverStorage",
+            "GameLibrary.Api.CoverUploads.S3CoverStorage",
         };
         foreach (var category in warningCategories)
         {

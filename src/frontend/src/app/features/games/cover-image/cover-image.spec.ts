@@ -4,8 +4,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { SUPABASE_CLIENT } from '../../../core/auth/supabase-client';
-import { createMockSupabase, createTestSession } from '../../../core/auth/testing/supabase-client.mock';
+import { AUTH_CLIENT } from '../../../core/auth/auth-client';
+import { createMockAuthClient, createTestSession } from '../../../core/auth/testing/auth-client.mock';
 import { API_BASE_URL, apiTokenInterceptor } from '../../../core/auth/token.interceptor';
 
 import { CoverImage } from './cover-image';
@@ -19,7 +19,7 @@ const contentUrl = (id = ID) => `${API}/cover-uploads/${id}/content`;
 describe('CoverImage', () => {
   let fixtures: ComponentFixture<CoverImage>[];
   let http: HttpTestingController;
-  let mock: ReturnType<typeof createMockSupabase>;
+  let mock: ReturnType<typeof createMockAuthClient>;
   let observers: ReturnType<typeof mockCoverVisibility>;
   let createUrl: ReturnType<typeof vi.fn<(blob: Blob | MediaSource) => string>>;
   let revokeUrl: ReturnType<typeof vi.fn<(url: string) => void>>;
@@ -34,11 +34,11 @@ describe('CoverImage', () => {
       static override createObjectURL = createUrl;
       static override revokeObjectURL = revokeUrl;
     });
-    mock = createMockSupabase(createTestSession());
+    mock = createMockAuthClient(createTestSession());
     TestBed.configureTestingModule({ imports: [CoverImage], providers: [
       provideHttpClient(withInterceptors([apiTokenInterceptor])), provideHttpClientTesting(), provideRouter([]),
       { provide: API_BASE_URL, useValue: API },
-      { provide: SUPABASE_CLIENT, useValue: mock.client },
+      { provide: AUTH_CLIENT, useValue: mock.client },
     ] });
     await TestBed.inject(AuthService).initialize();
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
@@ -261,21 +261,21 @@ describe('CoverImage', () => {
     const fixture = render();
     show();
     http.expectOne(contentUrl()).flush(new Blob());
-    mock.emit('SIGNED_OUT', null);
+    mock.emit(null);
     fixture.detectChanges();
     expect(revokeUrl).toHaveBeenCalledWith('blob:cover-1');
     expect(image(fixture)).toBeNull();
-    mock.emit('SIGNED_IN', createTestSession());
+    mock.emit(createTestSession());
     fixture.detectChanges();
     http.expectOne(contentUrl()).flush(new Blob());
     expect(image(fixture)?.getAttribute('src')).toBe('blob:cover-2');
     const secondSession = createTestSession({ user: { ...createTestSession().user, id: 'user-2' } });
-    mock.emit('SIGNED_IN', secondSession);
+    mock.emit(secondSession);
     fixture.detectChanges();
     expect(revokeUrl).toHaveBeenCalledWith('blob:cover-2');
     const secondRequest = http.expectOne(contentUrl());
-    mock.emit('SIGNED_OUT', null);
-    mock.emit('SIGNED_IN', createTestSession());
+    mock.emit(null);
+    mock.emit(createTestSession());
     secondRequest.flush(new Blob(), { status: 401, statusText: 'Old account' });
     fixture.detectChanges();
     expect(TestBed.inject(AuthService).isAuthenticated()).toBe(true);

@@ -6,7 +6,7 @@ import { FormGroup } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { createTestSession } from '../../../../core/auth/testing/supabase-client.mock';
+import { createTestSession } from '../../../../core/auth/testing/auth-client.mock';
 
 import { BoardGame, BoardGameInput } from '../../board-game';
 

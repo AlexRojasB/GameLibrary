@@ -5,8 +5,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { SUPABASE_CLIENT } from '../../../core/auth/supabase-client';
-import { createMockSupabase, createTestSession } from '../../../core/auth/testing/supabase-client.mock';
+import { AUTH_CLIENT } from '../../../core/auth/auth-client';
+import { createMockAuthClient, createTestSession } from '../../../core/auth/testing/auth-client.mock';
 import { PickerGameStat, PickerHistoryRound, PickerHistorySuggestion, PickerStats, RandomPickerItem } from '../random-picker';
 import { PickerInsights } from './picker-insights';
 
@@ -48,12 +48,12 @@ describe('PickerInsights', () => {
   let http: HttpTestingController;
 
   beforeEach(async () => {
-    const mock = createMockSupabase(createTestSession());
+    const mock = createMockAuthClient(createTestSession());
     TestBed.configureTestingModule({
       imports: [PickerInsights],
       providers: [provideHttpClient(), provideHttpClientTesting(),
         provideRouter(['login'].map(path => ({ path, component: DestinationStub }))),
-        { provide: SUPABASE_CLIENT, useValue: mock.client }],
+        { provide: AUTH_CLIENT, useValue: mock.client }],
     });
     await TestBed.inject(AuthService).initialize();
     http = TestBed.inject(HttpTestingController);

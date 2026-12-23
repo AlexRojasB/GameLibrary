@@ -8,8 +8,8 @@ import { environment } from '../../../../environments/environment';
 import { SteamPage } from './steam-page';
 import { SteamPreviewCandidate } from './steam.service';
 import { AuthService } from '../../../core/auth/auth.service';
-import { SUPABASE_CLIENT } from '../../../core/auth/supabase-client';
-import { createMockSupabase, createTestSession } from '../../../core/auth/testing/supabase-client.mock';
+import { AUTH_CLIENT } from '../../../core/auth/auth-client';
+import { createMockAuthClient, createTestSession } from '../../../core/auth/testing/auth-client.mock';
 
 describe('SteamPage', () => {
   let fixture: ComponentFixture<SteamPage>;
@@ -19,7 +19,7 @@ describe('SteamPage', () => {
     TestBed.configureTestingModule({
       imports: [SteamPage],
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
-        { provide: SUPABASE_CLIENT, useValue: createMockSupabase(createTestSession()).client }],
+        { provide: AUTH_CLIENT, useValue: createMockAuthClient(createTestSession()).client }],
     });
     await TestBed.inject(AuthService).initialize();
     fixture = TestBed.createComponent(SteamPage);

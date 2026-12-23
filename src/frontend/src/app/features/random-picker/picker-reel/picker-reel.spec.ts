@@ -3,8 +3,8 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { SUPABASE_CLIENT } from '../../../core/auth/supabase-client';
-import { createMockSupabase, createTestSession } from '../../../core/auth/testing/supabase-client.mock';
+import { AUTH_CLIENT } from '../../../core/auth/auth-client';
+import { createMockAuthClient, createTestSession } from '../../../core/auth/testing/auth-client.mock';
 
 import { PickerReel, ReelCover, reelMotionAllowed } from './picker-reel';
 
@@ -26,7 +26,7 @@ describe('PickerReel round track', () => {
   function create(items: ReelCover[]) {
     TestBed.configureTestingModule({ imports: [PickerReel], providers: [
       provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
-      { provide: SUPABASE_CLIENT, useValue: createMockSupabase(createTestSession()).client },
+      { provide: AUTH_CLIENT, useValue: createMockAuthClient(createTestSession()).client },
     ] });
     const fixture = TestBed.createComponent(PickerReel);
     fixture.componentRef.setInput('items', items);

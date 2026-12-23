@@ -10,11 +10,12 @@ using Microsoft.Extensions.Logging;
 
 namespace CoverApiVerification;
 
-// A loopback HTTP protocol fixture, NOT a Supabase permissions emulator. Only
+// A loopback HTTP protocol fixture, NOT an S3 permissions emulator. It does not verify signatures. Only
 // the provider is simulated; the API's normal typed adapter/transport stays active.
 internal sealed class StorageFixture : IAsyncDisposable
 {
-    internal const string Credential = "sb_secret_localverificationonly";
+    internal const string AccessKeyId = "nak_localverificationonly";
+    internal const string Secret = "nsk_localverificationonly";
     internal readonly ConcurrentDictionary<string, byte[]> Objects = new();
     internal TaskCompletionSource? WritesBlocked;
     internal TaskCompletionSource? ReadsBlocked;
@@ -34,7 +35,7 @@ internal sealed class StorageFixture : IAsyncDisposable
         _host = builder.Build();
         _host.Use(async (context, next) =>
         {
-            if (context.Request.Headers["apikey"] != Credential || context.Request.Headers.ContainsKey("Authorization"))
+            if (!context.Request.Headers.Authorization.ToString().StartsWith($"AWS4-HMAC-SHA256 Credential={AccessKeyId}/", StringComparison.Ordinal))
             {
                 Interlocked.Increment(ref RejectedCredentials);
                 context.Response.StatusCode = 401;
@@ -46,15 +47,11 @@ internal sealed class StorageFixture : IAsyncDisposable
                 Interlocked.Increment(ref Cancellations);
             }
         });
-        _host.MapGet("/storage/v1/bucket/game-covers", () => Results.Json(new
-        {
-            id = "game-covers",
-            name = "game-covers",
-            @public = Public,
-            file_size_limit = 2097152,
-            allowed_mime_types = new[] { "image/jpeg" },
-        }));
-        _host.MapPost("/storage/v1/object/game-covers/{**key}", async (string key, HttpContext context) =>
+        _host.MapGet("/game-covers", () => Results.Text(
+            "<AccessControlPolicy><AccessControlList><Grant><Grantee>"
+            + (Public ? "<URI>http://acs.amazonaws.com/groups/global/AllUsers</URI>" : "<ID>owner</ID>")
+            + "</Grantee></Grant></AccessControlList></AccessControlPolicy>", "application/xml"));
+        _host.MapPut("/game-covers/{**key}", async (string key, HttpContext context) =>
         {
             Interlocked.Increment(ref Writes);
             Interlocked.Increment(ref ActiveWrites);
@@ -62,15 +59,15 @@ internal sealed class StorageFixture : IAsyncDisposable
             {
                 using var bytes = new MemoryStream();
                 await context.Request.Body.CopyToAsync(bytes, context.RequestAborted);
-                if (bytes.Length > 2097152 || context.Request.Headers["x-upsert"] != "false"
+                if (bytes.Length > 2097152 || context.Request.Headers.IfNoneMatch != "*"
                     || context.Request.ContentType != "image/jpeg") return Results.StatusCode(400);
                 if (WritesBlocked is { } block) await block.Task.WaitAsync(context.RequestAborted);
-                if (!Objects.TryAdd(key, bytes.ToArray())) return Results.StatusCode(409);
-                return Results.Json(new Dictionary<string, string> { ["Key"] = "game-covers/" + key }, statusCode: 201);
+                if (!Objects.TryAdd(key, bytes.ToArray())) return Results.StatusCode(412);
+                return Results.Ok();
             }
             finally { Interlocked.Decrement(ref ActiveWrites); }
         });
-        _host.MapGet("/storage/v1/object/authenticated/game-covers/{**key}", async (string key, HttpContext context) =>
+        _host.MapGet("/game-covers/{**key}", async (string key, HttpContext context) =>
         {
             Interlocked.Increment(ref Reads);
             Interlocked.Increment(ref ActiveReads);
@@ -93,7 +90,7 @@ internal sealed class StorageFixture : IAsyncDisposable
             }
             finally { Interlocked.Decrement(ref ActiveReads); }
         });
-        _host.MapDelete("/storage/v1/object/game-covers/{**key}", async (string key, HttpContext context) =>
+        _host.MapDelete("/game-covers/{**key}", async (string key, HttpContext context) =>
         {
             Interlocked.Increment(ref Deletes);
             Interlocked.Increment(ref ActiveDeletes);
@@ -106,7 +103,7 @@ internal sealed class StorageFixture : IAsyncDisposable
             finally { Interlocked.Decrement(ref ActiveDeletes); }
         });
         await _host.StartAsync();
-        BaseUrl = _host.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single() + "/storage/v1/";
+        BaseUrl = _host.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
     }
 
     internal static TaskCompletionSource Block() => new(TaskCreationOptions.RunContinuationsAsynchronously);

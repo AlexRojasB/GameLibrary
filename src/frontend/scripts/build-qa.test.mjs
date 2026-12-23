@@ -5,8 +5,7 @@ import { qaEnvironment } from './build-qa.mjs';
 
 const valid = {
   QA_API_BASE_URL: 'https://game-library-qa-api.onrender.com/',
-  QA_SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co/',
-  QA_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_synthetic-test-only',
+  NEON_AUTH_BASE_URL: 'https://auth.example.invalid/neondb/auth',
 };
 
 test('E2E server disables development reloads without changing ordinary serve configurations', () => {
@@ -40,11 +39,9 @@ test('service worker caches static shell only, never Steam JSON or provider resp
   assert.ok(config.assetGroups.every(group => group.resources.files.every(file => !file.includes('steam') && !file.includes('http'))));
 });
 
-test('separate HTTPS origins and public key, with test auth always disabled', () => {
+test('only the API origin enters the bundle, with test auth always disabled', () => {
   assert.deepEqual(qaEnvironment(valid), {
     apiBaseUrl: 'https://game-library-qa-api.onrender.com',
-    supabaseUrl: 'https://abcdefghijklmnopqrst.supabase.co',
-    supabaseKey: valid.QA_SUPABASE_PUBLISHABLE_KEY,
     e2e: { enabled: false },
   });
 });
@@ -62,16 +59,6 @@ for (const value of [
 ]) {
   test(`unsafe API origin shape ${value.split('?')[0].split('#')[0]} is rejected`, () => {
     assert.throws(() => qaEnvironment({ ...valid, QA_API_BASE_URL: value }), /QA_API_BASE_URL/);
-  });
-}
-
-test('existing development project cannot be reused for QA', () => {
-  assert.throws(() => qaEnvironment({ ...valid, QA_SUPABASE_URL: 'https://iramzxpjbnldhebykzhx.supabase.co' }), /separate/);
-});
-
-for (const value of ['sb_secret_synthetic', 'eyJhbGciOiJIUzI1NiJ9.synthetic', '']) {
-  test('non-publishable credentials cannot enter the browser bundle', () => {
-    assert.throws(() => qaEnvironment({ ...valid, QA_SUPABASE_PUBLISHABLE_KEY: value }), /public publishable/);
   });
 }
 

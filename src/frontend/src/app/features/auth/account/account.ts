@@ -33,7 +33,7 @@ export class Account {
 
   protected readonly form = new FormGroup({
     currentPassword: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    newPassword: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.minLength(6)] }),
+    newPassword: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.minLength(8)] }),
     confirmPassword: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
   }, { validators: passwordChangeRules });
 
@@ -59,12 +59,10 @@ export class Account {
     const generation = this.auth.generation();
     try {
       const { currentPassword, newPassword } = this.form.getRawValue();
-      const result = await this.auth.changePassword(currentPassword, newPassword);
+      await this.auth.changePassword(currentPassword, newPassword);
       if (this.destroyed || generation !== this.auth.generation()) return;
       this.clear();
-      this.success.set(result.otherSessionsSignedOut
-        ? 'Password updated. Other devices were signed out.'
-        : 'Password updated. We could not sign out your other devices; use Log out there if needed.');
+      this.success.set('Password updated. Other devices were signed out.');
     } catch (error) {
       if (this.destroyed) return;
       this.error.set(error instanceof Error ? error.message : 'Unable to update your password. Please try again.');

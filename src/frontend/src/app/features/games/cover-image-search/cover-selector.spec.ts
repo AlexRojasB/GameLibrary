@@ -3,9 +3,9 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Session } from '@supabase/supabase-js';
 import { of, Subject, throwError } from 'rxjs';
 
+import { AuthSession } from '../../../core/auth/auth-client';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CoverDraft } from '../covers/cover-types';
 import { CoverUploadsService } from '../covers/cover-uploads.service';
@@ -18,16 +18,20 @@ vi.hoisted(() => {
   URL.revokeObjectURL = vi.fn();
 });
 
+function accountSession(user: string, id = `session-of-${user}`): AuthSession {
+  return { id, user: { id: user, email: `${user}@example.test` } };
+}
+
 describe('unified cover selector', () => {
   let fixture: ComponentFixture<CoverImageSearch>;
-  const session = signal<Session | null>({ user: { id: 'user-a' } } as Session);
+  const session = signal<AuthSession | null>(accountSession('user-a'));
   let options: ReturnType<typeof vi.fn>;
   let search: ReturnType<typeof vi.fn>;
   let upload: ReturnType<typeof vi.fn>;
   let prepare: ReturnType<typeof vi.fn<typeof preparation.prepareImage>>;
 
   function configure(enabled = true, error?: number): void {
-    session.set({ user: { id: 'user-a' } } as Session);
+    session.set(accountSession('user-a'));
     options = vi.fn(() => error ? throwError(() => new HttpErrorResponse({ status: error })) : of({ enabled }));
     search = vi.fn(() => of({ candidates: [] }));
     upload = vi.fn();
@@ -96,26 +100,25 @@ describe('unified cover selector', () => {
     configure();
     const late = new Subject<{ enabled: boolean }>();
     options.mockReturnValue(late);
-    session.set({ user: { id: 'user-b' } } as Session);
+    session.set(accountSession('user-b'));
     fixture.detectChanges();
     const unauthorized = vi.fn();
     fixture.componentInstance.unauthorized.subscribe(unauthorized);
-    session.set({ user: { id: 'user-c' } } as Session);
+    session.set(accountSession('user-c'));
     late.error(new HttpErrorResponse({ status: 401 }));
     expect(unauthorized).not.toHaveBeenCalled();
   });
 
-  it('preserves local drafts and preview URLs across token refresh in the same Supabase login', () => {
+  it('preserves local drafts and preview URLs across token refresh in the same login', () => {
     configure();
-    const token = (iat: number) => `header.${btoa(JSON.stringify({ session_id: '11111111-1111-4111-8111-111111111111', iat }))}.signature`;
-    session.set({ user: { id: 'user-a' }, access_token: token(1) } as Session);
+    session.set(accountSession('user-a'));
     fixture.detectChanges();
     fixture.componentRef.setInput('draft', { intent: 'local', blob: new Blob(['draft']) });
     fixture.detectChanges();
     const changed = vi.fn();
     fixture.componentInstance.draftChanged.subscribe(changed);
     const revoke = vi.spyOn(URL, 'revokeObjectURL');
-    session.set({ user: { id: 'user-a' }, access_token: token(2) } as Session);
+    session.set(accountSession('user-a'));
     fixture.detectChanges();
     expect(changed).not.toHaveBeenCalled();
     expect(revoke).not.toHaveBeenCalled();
@@ -124,8 +127,7 @@ describe('unified cover selector', () => {
 
   it('keeps Take photo usable when the same login refreshes its token while the camera is open', async () => {
     configure();
-    const token = (iat: number) => `header.${btoa(JSON.stringify({ session_id: '11111111-1111-4111-8111-111111111111', iat }))}.signature`;
-    session.set({ user: { id: 'user-a' }, access_token: token(1) } as Session);
+    session.set(accountSession('user-a'));
     fixture.detectChanges();
     const prepared = { file: new File(['png'], 'working.png'), width: 600, height: 900 };
     prepare.mockResolvedValue(prepared);
@@ -133,7 +135,7 @@ describe('unified cover selector', () => {
     button('Take photo').click();
     // Returning from the camera app re-announces/refreshes the session before the photo arrives.
     options.mockReturnValue(new Subject<{ enabled: boolean }>());
-    session.set({ user: { id: 'user-a' }, access_token: token(2) } as Session);
+    session.set(accountSession('user-a'));
     fixture.detectChanges();
     expect(button('Take photo').disabled).toBe(false);
     await choose(new File(['camera'], 'camera.jpg', { type: 'image/jpeg' }), true);
@@ -256,7 +258,7 @@ describe('unified cover selector', () => {
     expect(fixture.componentInstance['editorImage']()).toBeNull();
     expect(changed).not.toHaveBeenCalled();
     const accountPending = choose(new File(['source'], 'photo.png'));
-    session.set({ user: { id: 'user-b' } } as Session);
+    session.set(accountSession('user-b'));
     fixture.detectChanges();
     finish({ file: new File(['late'], 'working.png'), width: 600, height: 900 });
     await accountPending;
@@ -286,7 +288,7 @@ describe('unified cover selector', () => {
     const changed = vi.fn();
     fixture.componentInstance.draftChanged.subscribe(changed);
     const revoke = vi.spyOn(URL, 'revokeObjectURL');
-    session.set({ user: { id: 'user-a' } } as Session);
+    session.set(accountSession('user-a', 'later-login'));
     fixture.detectChanges();
     finish({ file: new File(['late'], 'working.png'), width: 600, height: 900 });
     await pending;

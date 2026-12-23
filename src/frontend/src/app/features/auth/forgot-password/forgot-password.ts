@@ -2,7 +2,8 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
-import { PASSWORD_RECOVERY_CLIENT, recoveryErrorStatus, recoveryRedirect } from '../../../core/auth/password-recovery-client';
+import { AUTH_CLIENT } from '../../../core/auth/auth-client';
+import { recoveryErrorStatus, recoveryRedirect } from '../../../core/auth/password-recovery';
 
 @Component({
   selector: 'app-forgot-password',
@@ -11,7 +12,7 @@ import { PASSWORD_RECOVERY_CLIENT, recoveryErrorStatus, recoveryRedirect } from 
   styleUrl: '../login/login.scss',
 })
 export class ForgotPassword {
-  private readonly client = inject(PASSWORD_RECOVERY_CLIENT);
+  private readonly client = inject(AUTH_CLIENT);
   private destroyed = false;
   protected readonly form = new FormGroup({
     email: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] }),
@@ -28,8 +29,7 @@ export class ForgotPassword {
     this.submitting.set(true);
     this.error.set('');
     try {
-      const { error } = await this.client.auth.resetPasswordForEmail(this.form.controls.email.value.trim(), { redirectTo: recoveryRedirect() });
-      if (error) throw error;
+      await this.client.requestPasswordReset(this.form.controls.email.value.trim(), recoveryRedirect());
       if (!this.destroyed) this.confirmed.set(true);
     } catch (error) {
       if (this.destroyed) return;
