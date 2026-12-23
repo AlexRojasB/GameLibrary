@@ -46,7 +46,7 @@ so moving login and cover storage there frees Game Library's Supabase project.
 
 | Where | Name | Secret |
 | --- | --- | --- |
-| Vercel (build and runtime) | `NEON_AUTH_BASE_URL` | no |
+| Vercel (build and runtime, set by `deploy-qa.yml`) | `NEON_AUTH_BASE_URL` | no |
 | Railway | `Authentication__NeonAuthBaseUrl` | no |
 | Railway | `CoverUploads__StorageBaseUrl`, `CoverUploads__StorageRegion` | no |
 | Railway | `CoverUploads__StorageAccessKeyId`, `CoverUploads__StorageSecretAccessKey` | yes |

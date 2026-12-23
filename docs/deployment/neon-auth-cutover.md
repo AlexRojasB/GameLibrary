@@ -10,8 +10,9 @@ stop when their new settings are missing.
 2. **Prepare Neon QA.** Enable Neon Auth, add `https://game-library-qa-web.vercel.app` as a
    trusted domain and turn on "revoke sessions on password reset". Create the private bucket
    `game-covers` and a credential with `storage:read` and `storage:write` only.
-3. **Add settings.** Set the Vercel and Railway values listed in the spec. Keep the old
-   Supabase values so rollback stays possible.
+3. **Add settings.** Set the Railway values listed in the spec without redeploying. The QA
+   workflow already passes the Vercel value. Keep the old Supabase values, and record the
+   replaced `CoverUploads__StorageBaseUrl`, so rollback stays possible.
 4. **Release.** Merge `dev` into `qa`. The workflow deploys both services and checks that
    `/api/auth/get-session` answers `null` without a session.
 5. **Create the account.** The owner registers in the app, then sign-up is closed in Neon.
