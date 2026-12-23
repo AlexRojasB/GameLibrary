@@ -3,8 +3,8 @@ import { provideRouter, Router } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Login } from './login';
-import { SUPABASE_CLIENT } from '../../../core/auth/supabase-client';
-import { createMockSupabase, createTestSession } from '../../../core/auth/testing/supabase-client.mock';
+import { AUTH_CLIENT, AuthRequestError } from '../../../core/auth/auth-client';
+import { createMockAuthClient, createTestSession } from '../../../core/auth/testing/auth-client.mock';
 
 @Component({ template: '' })
 class DummyComponent {}
@@ -12,9 +12,10 @@ class DummyComponent {}
 describe('Login', () => {
   let fixture: ComponentFixture<Login>;
 
-  function configure(signInResponse: unknown): Router {
-    const mock = createMockSupabase();
-    mock.auth.signInWithPassword.mockResolvedValue(signInResponse);
+  function configure(succeeds: boolean): Router {
+    const mock = createMockAuthClient();
+    if (succeeds) mock.auth.signIn.mockImplementation(async () => { mock.auth.getSession.mockResolvedValue(createTestSession()); });
+    else mock.auth.signIn.mockRejectedValue(new AuthRequestError(401, 'INVALID_EMAIL_OR_PASSWORD'));
     TestBed.configureTestingModule({
       imports: [Login, DummyComponent],
       providers: [
@@ -22,7 +23,7 @@ describe('Login', () => {
           { path: 'login', component: Login },
           { path: '', component: DummyComponent },
         ]),
-        { provide: SUPABASE_CLIENT, useValue: mock.client },
+        { provide: AUTH_CLIENT, useValue: mock.client },
       ],
     });
     fixture = TestBed.createComponent(Login);
@@ -45,10 +46,7 @@ describe('Login', () => {
   }
 
   it('signs in and navigates home on success', async () => {
-    const router = configure({
-      data: { session: createTestSession(), user: createTestSession().user },
-      error: null,
-    });
+    const router = configure(true);
     await router.navigateByUrl('/login');
 
     await submit('user@example.com', 'password');
@@ -58,10 +56,7 @@ describe('Login', () => {
   });
 
   it('shows a normalized error and stays on the form on failure', async () => {
-    const router = configure({
-      data: { session: null },
-      error: { name: 'AuthApiError', message: 'Invalid login credentials', status: 400 },
-    });
+    const router = configure(false);
     await router.navigateByUrl('/login');
 
     await submit('user@example.com', 'wrong');
@@ -75,12 +70,11 @@ describe('Login', () => {
     beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
     afterEach(() => { localStorage.clear(); sessionStorage.clear(); });
 
-    const ok = { data: { session: createTestSession(), user: createTestSession().user }, error: null };
     const check = (selector: string) => fixture.nativeElement.querySelector(`input[formcontrolname="${selector}"]`) as HTMLInputElement;
     const toggle = (selector: string) => { check(selector).click(); fixture.detectChanges(); };
 
     it('offers Keep me signed in (checked) and Remember my account (unchecked) as separate choices', () => {
-      configure(ok);
+      configure(true);
       expect(check('rememberSession').checked).toBe(true);
       expect(check('rememberEmail').checked).toBe(false);
       expect((fixture.nativeElement as HTMLElement).textContent).toContain('Keep me signed in');
@@ -88,7 +82,7 @@ describe('Login', () => {
     });
 
     it('signs in for this tab only and remembers the email when chosen', async () => {
-      const router = configure(ok);
+      const router = configure(true);
       await router.navigateByUrl('/login');
       toggle('rememberSession');
       toggle('rememberEmail');
@@ -102,7 +96,7 @@ describe('Login', () => {
 
     it('prefills a remembered email and forgets it as soon as the user opts out', () => {
       localStorage.setItem('game-library-remembered-email', 'saved@example.com');
-      configure(ok);
+      configure(true);
       expect((fixture.nativeElement.querySelector('#login-email') as HTMLInputElement).value).toBe('saved@example.com');
       expect(check('rememberEmail').checked).toBe(true);
 
@@ -112,7 +106,7 @@ describe('Login', () => {
     });
 
     it('does not remember the email after a failed sign-in', async () => {
-      const router = configure({ data: { session: null }, error: { name: 'AuthApiError', message: 'Invalid login credentials', status: 400 } });
+      const router = configure(false);
       await router.navigateByUrl('/login');
       toggle('rememberEmail');
 

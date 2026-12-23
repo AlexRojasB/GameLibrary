@@ -10,9 +10,9 @@ import { routes } from '../../app.routes';
 import { Login } from '../../features/auth/login/login';
 import { ResetPassword } from '../../features/auth/reset-password/reset-password';
 import { AuthService } from './auth.service';
-import { PASSWORD_RECOVERY_CLIENT, RECOVERY_CODE } from './password-recovery-client';
-import { SUPABASE_CLIENT } from './supabase-client';
-import { createMockSupabase, createTestSession } from './testing/supabase-client.mock';
+import { RECOVERY_TOKEN } from './password-recovery';
+import { ActiveSession, AUTH_CLIENT, AuthRequestError } from './auth-client';
+import { accountOf, createMockAuthClient, createTestSession } from './testing/auth-client.mock';
 
 @Component({ template: '<h1>Protected screen</h1>' })
 class PageStub {}
@@ -25,32 +25,21 @@ describe('authenticated navigation with the real router, guards and auth compone
   let router: Router;
   let location: Location;
   let platform: MockPlatformLocation;
-  let normal: ReturnType<typeof createMockSupabase>;
-  let recovery: ReturnType<typeof createMockSupabase>;
+  let normal: ReturnType<typeof createMockAuthClient>;
   const session = createTestSession();
 
   function setup(initialSession: ReturnType<typeof createTestSession> | null = null,
-    restoration?: Promise<unknown>): void {
-    normal = createMockSupabase(initialSession);
+    restoration?: Promise<ActiveSession | null>): void {
+    normal = createMockAuthClient(initialSession);
     if (restoration) normal.auth.getSession.mockReturnValue(restoration);
-    normal.auth.signInWithPassword.mockResolvedValue({ data: { session }, error: null });
-    normal.auth.signOut.mockResolvedValue({ error: null });
-    recovery = createMockSupabase();
-    recovery.auth.exchangeCodeForSession.mockImplementation(async () => {
-      recovery.emit('PASSWORD_RECOVERY', session);
-      return { data: { session }, error: null };
-    });
-    recovery.auth.getSession.mockResolvedValue({ data: { session }, error: null });
-    recovery.auth.updateUser.mockResolvedValue({ data: { user: session.user }, error: null });
-    recovery.auth.signOut.mockResolvedValue({ error: null });
-    let code: string | null = 'synthetic-recovery-code';
+    normal.auth.signIn.mockImplementation(async () => { normal.auth.getSession.mockResolvedValue(session); });
+    let token: string | null = 'synthetic-recovery-token';
     TestBed.configureTestingModule({ providers: [
       provideRouter(routes.filter(route => ['', 'login', 'register', 'reset-password', 'health', 'library', 'manage'].includes(route.path!))
         .map(route => ({ ...route, component: route.component === Login || route.component === ResetPassword ? route.component : PageStub }))),
       { provide: PlatformLocation, useClass: MockPlatformLocation },
-      { provide: SUPABASE_CLIENT, useValue: normal.client },
-      { provide: PASSWORD_RECOVERY_CLIENT, useValue: recovery.client },
-      { provide: RECOVERY_CODE, useValue: () => { const value = code; code = null; return value; } },
+      { provide: AUTH_CLIENT, useValue: normal.client },
+      { provide: RECOVERY_TOKEN, useValue: () => { const value = token; token = null; return value; } },
     ] });
     router = TestBed.inject(Router);
     router.setUpLocationChangeListener();
@@ -85,13 +74,13 @@ describe('authenticated navigation with the real router, guards and auth compone
     await fixture.debugElement.query(By.directive(Login)).componentInstance.onSubmit();
     await fixture.whenStable();
     expect(router.url).toBe('/');
-    expect(TestBed.inject(AuthService).session()).toBe(session);
+    expect(TestBed.inject(AuthService).session()).toEqual(accountOf(session));
   }
 
   function expectValidSession(): void {
     const auth = TestBed.inject(AuthService);
     expect(auth.isAuthenticated()).toBe(true);
-    expect(auth.session()).toBe(session);
+    expect(auth.session()).toEqual(accountOf(session));
     expect(auth.accessToken()).toBe(session.access_token);
     expect(normal.auth.signOut).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('app-login')).toBeNull();
@@ -107,7 +96,6 @@ describe('authenticated navigation with the real router, guards and auth compone
     expect(router.url).toBe('/login');
     expect(fixture.nativeElement.textContent).toContain('Password updated. Sign in with your new password.');
     expect(location.getState()).not.toHaveProperty('passwordResetComplete');
-    const cleanupCount = recovery.auth.signOut.mock.calls.length;
     const push = vi.spyOn(platform, 'pushState');
     await signIn();
     expect(push).not.toHaveBeenCalled();
@@ -117,10 +105,8 @@ describe('authenticated navigation with the real router, guards and auth compone
     await traverse(() => location.forward());
     expect(router.url).toBe('/');
     expectValidSession();
-    expect(normal.auth.signInWithPassword).toHaveBeenCalledTimes(1);
-    expect(recovery.auth.exchangeCodeForSession).toHaveBeenCalledTimes(1);
-    expect(recovery.auth.updateUser).toHaveBeenCalledTimes(1);
-    expect(recovery.auth.signOut).toHaveBeenCalledTimes(cleanupCount);
+    expect(normal.auth.signIn).toHaveBeenCalledTimes(1);
+    expect(normal.auth.resetPassword).toHaveBeenCalledExactlyOnceWith('synthetic-recovery-token', 'synthetic-new-password');
   });
 
   it('replaces ordinary Sign in and preserves legitimate Back/Forward without duplicate entries', async () => {
@@ -161,17 +147,17 @@ describe('authenticated navigation with the real router, guards and auth compone
       expect(router.url).toBe('/library');
     }
     expect(push).not.toHaveBeenCalled();
-    expect(recovery.auth.exchangeCodeForSession).not.toHaveBeenCalled();
+    expect(normal.auth.resetPassword).not.toHaveBeenCalled();
   });
 
   it('awaits delayed restoration before deciding a direct login link, without a login flash', async () => {
-    let restore!: (value: unknown) => void;
+    let restore!: (value: ActiveSession) => void;
     setup(null, new Promise(resolve => restore = resolve));
     const pending = router.navigateByUrl('/login');
     await Promise.resolve();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-login')).toBeNull();
-    restore({ data: { session }, error: null });
+    restore(session);
     await pending;
     await fixture.whenStable();
     expect(router.url).toBe('/');
@@ -189,7 +175,7 @@ describe('authenticated navigation with the real router, guards and auth compone
     await fixture.whenStable();
     expect(router.url).toBe('/login');
     expect(fixture.nativeElement.textContent).toContain('Password updated. Sign in with your new password.');
-    expect(TestBed.inject(AuthService).session()).toBe(session);
+    expect(TestBed.inject(AuthService).session()).toEqual(accountOf(session));
     expect(location.getState()).not.toHaveProperty('passwordResetComplete');
     await navigate('/library');
     await traverse(() => location.back());
@@ -201,7 +187,7 @@ describe('authenticated navigation with the real router, guards and auth compone
     setup();
     await navigate('/library');
     expect(router.url).toBe('/login');
-    normal.auth.signInWithPassword.mockResolvedValueOnce({ data: { session: null }, error: { message: 'Invalid login credentials' } });
+    normal.auth.signIn.mockRejectedValueOnce(new AuthRequestError(401, 'INVALID_EMAIL_OR_PASSWORD'));
     fill('login-email', 'user@example.com');
     fill('login-password', 'incorrect');
     await fixture.debugElement.query(By.directive(Login)).componentInstance.onSubmit();

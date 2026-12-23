@@ -20,7 +20,7 @@ internal static class SteamLinkHttp
 
     internal static SteamLinkCaller? Caller(System.Security.Claims.ClaimsPrincipal user)
     {
-        var sub = user.GetSupabaseUserId(); var exp = user.FindAll("exp").ToArray();
+        var sub = user.GetUserId(); var exp = user.FindAll("exp").ToArray();
         if (sub is null || exp.Length != 1 || !long.TryParse(exp[0].Value, NumberStyles.None,
                 CultureInfo.InvariantCulture, out var seconds)) return null;
         try { return new(sub, DateTimeOffset.FromUnixTimeSeconds(seconds)); }
@@ -127,7 +127,7 @@ internal static class SteamLinkHttp
             await WriteFailureAsync(rejected.HttpContext, 429, "LINK_RATE_LIMITED");
         };
         foreach (var item in new[] { ("SteamLinkCreation", 5), ("SteamLinkOwner", 30) })
-            options.AddPolicy(item.Item1, context => context.User.GetSupabaseUserId() is { } sub
+            options.AddPolicy(item.Item1, context => context.User.GetUserId() is { } sub
                 ? RateLimitPartition.GetFixedWindowLimiter(sub, _ => new FixedWindowRateLimiterOptions
                 { PermitLimit = item.Item2, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true })
                 : RateLimitPartition.GetNoLimiter("unauthenticated"));

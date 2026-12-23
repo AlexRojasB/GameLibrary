@@ -6,8 +6,8 @@ import { provideRouter, Router } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { authGuard } from '../../../core/auth/auth.guard';
-import { SUPABASE_CLIENT } from '../../../core/auth/supabase-client';
-import { createMockSupabase, createTestSession } from '../../../core/auth/testing/supabase-client.mock';
+import { AUTH_CLIENT } from '../../../core/auth/auth-client';
+import { createMockAuthClient, createTestSession } from '../../../core/auth/testing/auth-client.mock';
 import { routes } from '../../../app.routes';
 
 import { LibraryItem } from '../library';
@@ -65,7 +65,7 @@ class LoginStub {}
 class DestinationStub {}
 
 function configure() {
-  const mock = createMockSupabase(createTestSession());
+  const mock = createMockAuthClient(createTestSession());
   TestBed.configureTestingModule({
     imports: [LibraryPage],
     providers: [
@@ -76,7 +76,7 @@ function configure() {
       ]),
       provideHttpClient(),
       provideHttpClientTesting(),
-      { provide: SUPABASE_CLIENT, useValue: mock.client },
+      { provide: AUTH_CLIENT, useValue: mock.client },
     ],
   });
   const fixture = TestBed.createComponent(LibraryPage);
@@ -130,7 +130,7 @@ function submitLogDialog(fixture: ComponentFixture<LibraryPage>, playedAt = '202
 describe('LibraryPage', () => {
   let fixture: ComponentFixture<LibraryPage>;
   let httpMock: HttpTestingController;
-  let authMock: ReturnType<typeof createMockSupabase>;
+  let authMock: ReturnType<typeof createMockAuthClient>;
 
   beforeEach(() => {
     const setup = configure();
@@ -575,7 +575,7 @@ describe('LibraryPage', () => {
     const pending = httpMock.expectOne(r => r.url.endsWith('/picker-exclusion'));
     if (change === 'navigation') fixture.destroy();
     else if (change === 'logout') auth.clearLocalSession();
-    else authMock.emit('SIGNED_IN', createTestSession({ user: { ...createTestSession().user, id: 'other' } }));
+    else authMock.emit(createTestSession({ user: { ...createTestSession().user, id: 'other' } }));
     expect(pending.cancelled).toBe(true);
     expect(fixture.componentInstance['exclusionErrors']()).toEqual({});
     if (change !== 'navigation') expect(fixture.componentInstance['exclusionPendingIds']()).toEqual([]);
@@ -590,7 +590,7 @@ describe('LibraryPage', () => {
     buttonByText(fixture, 'Exclude from Picker').click();
     httpMock.expectOne(r => r.url.endsWith('/picker-exclusion')).flush({ gameId: videoGame.id, isExcludedFromPicker: true });
     const refresh = libraryRequest(httpMock);
-    authMock.emit('SIGNED_IN', createTestSession({ user: { ...createTestSession().user, id: 'other' } }));
+    authMock.emit(createTestSession({ user: { ...createTestSession().user, id: 'other' } }));
     expect(refresh.cancelled).toBe(true);
   });
 });

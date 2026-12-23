@@ -8,7 +8,7 @@ import { By } from '@angular/platform-browser';
 
 import { Platform } from '../../platforms/platform';
 import { AuthService } from '../../../core/auth/auth.service';
-import { createTestSession } from '../../../core/auth/testing/supabase-client.mock';
+import { createTestSession } from '../../../core/auth/testing/auth-client.mock';
 
 import { Genre } from '../genres';
 import { VideoGame, VideoGameInput } from '../video-game';

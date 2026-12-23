@@ -34,7 +34,7 @@ public class LibraryController : ControllerBase
         [FromQuery] string? hidePickerExcluded,
         CancellationToken ct)
     {
-        var userId = User.GetSupabaseUserId();
+        var userId = User.GetUserId();
         if (userId is null)
         {
             return Unauthorized();
@@ -69,7 +69,7 @@ public class LibraryController : ControllerBase
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> SetPickerExclusion(Guid gameId, PickerExclusionRequest request, CancellationToken ct)
     {
-        var userId = User.GetSupabaseUserId();
+        var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
         if (request.IsExcludedFromPicker is not { } excluded)
             return Problem(title: "Picker exclusion is required", statusCode: StatusCodes.Status400BadRequest);

@@ -5,8 +5,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { SUPABASE_CLIENT } from '../../../core/auth/supabase-client';
-import { createMockSupabase, createTestSession } from '../../../core/auth/testing/supabase-client.mock';
+import { AUTH_CLIENT } from '../../../core/auth/auth-client';
+import { createMockAuthClient, createTestSession } from '../../../core/auth/testing/auth-client.mock';
 
 import { VideoGame, VideoGameInput } from '../video-game';
 import { CoverSave } from '../covers/cover-save';
@@ -37,15 +37,15 @@ const ownedGame: VideoGame = {
 @Component({ template: '' })
 class LoginStub {}
 
-async function configure(): Promise<{ fixture: ComponentFixture<VideoGamesList>; httpMock: HttpTestingController; emitAuth: ReturnType<typeof createMockSupabase>['emit'] }> {
-  const mock = createMockSupabase(createTestSession());
+async function configure(): Promise<{ fixture: ComponentFixture<VideoGamesList>; httpMock: HttpTestingController; emitAuth: ReturnType<typeof createMockAuthClient>['emit'] }> {
+  const mock = createMockAuthClient(createTestSession());
   TestBed.configureTestingModule({
     imports: [VideoGamesList],
     providers: [
       provideRouter([{ path: 'login', component: LoginStub }]),
       provideHttpClient(),
       provideHttpClientTesting(),
-      { provide: SUPABASE_CLIENT, useValue: mock.client },
+      { provide: AUTH_CLIENT, useValue: mock.client },
     ],
   });
   await TestBed.inject(AuthService).initialize();
@@ -103,7 +103,7 @@ function searchRequest(httpMock: HttpTestingController, query: string) {
 describe('VideoGamesList', () => {
   let fixture: ComponentFixture<VideoGamesList>;
   let httpMock: HttpTestingController;
-  let emitAuth: ReturnType<typeof createMockSupabase>['emit'];
+  let emitAuth: ReturnType<typeof createMockAuthClient>['emit'];
 
   beforeEach(async () => {
     const setup = await configure();
@@ -276,8 +276,8 @@ describe('VideoGamesList', () => {
     listRequest(httpMock).flush([]);
     search(fixture, 'had');
     const old = searchRequest(httpMock, 'had');
-    emitAuth('SIGNED_OUT', null);
-    emitAuth('SIGNED_IN', createTestSession());
+    emitAuth(null);
+    emitAuth(createTestSession({ id: 'session-2' }));
     old.flush([ownedGame]);
     fixture.detectChanges();
     flushSupporting(httpMock);
@@ -675,8 +675,8 @@ describe('VideoGamesList', () => {
   it.each(['success', '401'])('ignores an old list %s after batched same-user logout/login', (outcome) => {
     flushSupporting(httpMock);
     const oldList = listRequest(httpMock);
-    emitAuth('SIGNED_OUT', null);
-    emitAuth('SIGNED_IN', createTestSession());
+    emitAuth(null);
+    emitAuth(createTestSession({ id: 'session-2' }));
     if (outcome === 'success') oldList.flush([ownedGame]);
     else oldList.flush({}, { status: 401, statusText: 'Old session' });
     expect(TestBed.inject(AuthService).isAuthenticated()).toBe(true);
@@ -695,8 +695,8 @@ describe('VideoGamesList', () => {
     fixture.componentInstance.onSubmit(ownedGame);
     const oldWrite = httpMock.expectOne((req) => req.method === 'POST' && req.url.endsWith('/video-games'));
     const close = vi.spyOn(fixture.componentInstance, 'closeForm');
-    emitAuth('SIGNED_OUT', null);
-    emitAuth('SIGNED_IN', createTestSession());
+    emitAuth(null);
+    emitAuth(createTestSession({ id: 'session-2' }));
     if (outcome === 'success') oldWrite.flush(ownedGame);
     else oldWrite.flush({}, { status: 401, statusText: 'Old session' });
     expect(close).not.toHaveBeenCalled();

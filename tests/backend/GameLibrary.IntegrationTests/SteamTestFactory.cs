@@ -50,7 +50,7 @@ public sealed class SteamTestFactory : WebApplicationFactory<Program>
                 options =>
                 {
                     options.Configuration = null!;
-                    options.MetadataAddress = null!;
+                    options.ConfigurationManager = null;
                     options.TokenValidationParameters = new TokenValidationParameters
                     {
                         ValidateIssuer = true,

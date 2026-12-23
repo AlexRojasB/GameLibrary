@@ -194,7 +194,7 @@ public sealed class CoverFakeConfigurationTests(CoverHttpDatabaseFixture databas
     {
         await using var factory = Factory("Test", fakeEnabled: false);
         using var client = Client(factory);
-        Assert.IsType<SupabaseCoverStorage>(factory.Services.GetRequiredService<ICoverStorage>());
+        Assert.IsType<S3CoverStorage>(factory.Services.GetRequiredService<ICoverStorage>());
         Assert.Null(factory.Services.GetService<E2eCoverStorage>());
         using var create = await client.PostAsJsonAsync("/board-games", new { name = "Do not erase", minimumPlayers = 1, maximumPlayers = 4 });
         Assert.Equal(HttpStatusCode.Created, create.StatusCode);
@@ -289,7 +289,7 @@ internal sealed class CoverFakeConfigurationFactory(string connectionString, str
         builder.UseSetting("E2E:CoverUploads:Enabled", fakeEnabled.ToString());
         builder.UseSetting("CoverUploads:Enabled", fakeEnabled.ToString());
         builder.UseSetting("CoverUploads:StorageBaseUrl", "");
-        builder.UseSetting("CoverUploads:StorageCredential", "");
+        builder.UseSetting("CoverUploads:StorageSecretAccessKey", "");
         builder.ConfigureTestServices(services =>
         {
             if (interceptors.Length != 0)

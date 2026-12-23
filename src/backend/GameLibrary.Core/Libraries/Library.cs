@@ -14,7 +14,7 @@ public class Library
     public Guid Id { get; set; }
 
     /// <summary>
-    /// The authenticated Supabase <c>sub</c>, stored as an opaque string and never
+    /// The authenticated token <c>sub</c>, stored as an opaque string and never
     /// parsed. Populated only from the validated JWT.
     /// </summary>
     public string UserId { get; set; } = string.Empty;

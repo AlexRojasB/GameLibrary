@@ -92,7 +92,8 @@
               "buildTarget": "game-library:build:production"
             },
             "development": {
-              "buildTarget": "game-library:build:development"
+              "buildTarget": "game-library:build:development",
+              "proxyConfig": "proxy.conf.mjs"
             },
             "e2e": {
               "buildTarget": "game-library:build:e2e",

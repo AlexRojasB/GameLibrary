@@ -3,8 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { SUPABASE_CLIENT } from '../../../core/auth/supabase-client';
-import { createMockSupabase, createTestSession } from '../../../core/auth/testing/supabase-client.mock';
+import { AUTH_CLIENT } from '../../../core/auth/auth-client';
+import { accountOf, createMockAuthClient, createTestSession } from '../../../core/auth/testing/auth-client.mock';
 import { API_BASE_URL, apiTokenInterceptor } from '../../../core/auth/token.interceptor';
 
 import { CoverContentCoordinator } from './cover-content-coordinator.service';
@@ -17,14 +17,14 @@ describe('CoverContentCoordinator', () => {
   let coordinator: CoverContentCoordinator;
   let http: HttpTestingController;
   let auth: AuthService;
-  let mock: ReturnType<typeof createMockSupabase>;
+  let mock: ReturnType<typeof createMockAuthClient>;
 
   beforeEach(async () => {
-    mock = createMockSupabase(createTestSession());
+    mock = createMockAuthClient(createTestSession());
     TestBed.configureTestingModule({ providers: [
       provideHttpClient(withInterceptors([apiTokenInterceptor])), provideHttpClientTesting(),
       { provide: API_BASE_URL, useValue: API },
-      { provide: SUPABASE_CLIENT, useValue: mock.client },
+      { provide: AUTH_CLIENT, useValue: mock.client },
     ] });
     auth = TestBed.inject(AuthService);
     await auth.initialize();
@@ -107,7 +107,7 @@ describe('CoverContentCoordinator', () => {
     const next = vi.fn();
     for (let n = 1; n <= 6; n++) coordinator.content(id(n)).subscribe(next);
     const active = http.match(() => true);
-    mock.emit('SIGNED_IN', createTestSession({ user: { ...createTestSession().user, id: 'user-2' }, access_token: 'second-token' }));
+    mock.emit(createTestSession({ user: { ...createTestSession().user, id: 'user-2' }, access_token: 'second-token' }));
     coordinator.content(id(1)).subscribe();
     expect(active.every((request) => request.cancelled)).toBe(true);
     expect(next).not.toHaveBeenCalled();
@@ -124,19 +124,19 @@ describe('CoverContentCoordinator', () => {
     coordinator.content(id(1)).subscribe({ next, error });
     const old = http.expectOne(contentUrl(1));
     const session = createTestSession({ user: { ...createTestSession().user, id: 'user-2' } });
-    mock.emit('SIGNED_IN', session);
+    mock.emit(session);
     old.flush(new Blob(), { status, statusText: 'Old response' });
     expect(next).not.toHaveBeenCalled();
     expect(error).not.toHaveBeenCalled();
-    expect(auth.session()).toBe(session);
+    expect(auth.session()).toEqual(accountOf(session));
   });
 
   it('invalidates a same-user logout/login even with the same token and no effect flush in between', () => {
     const next = vi.fn();
     coordinator.content(id(1)).subscribe(next);
     const old = http.expectOne(contentUrl(1));
-    mock.emit('SIGNED_OUT', null);
-    mock.emit('SIGNED_IN', createTestSession());
+    mock.emit(null);
+    mock.emit(createTestSession());
     old.flush(new Blob());
     expect(next).not.toHaveBeenCalled();
     coordinator.content(id(1)).subscribe();

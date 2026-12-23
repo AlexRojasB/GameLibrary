@@ -7,8 +7,8 @@ import { provideRouter, Router } from '@angular/router';
 import { routes } from '../../../app.routes';
 import { AuthService } from '../../../core/auth/auth.service';
 import { authGuard } from '../../../core/auth/auth.guard';
-import { SUPABASE_CLIENT } from '../../../core/auth/supabase-client';
-import { createMockSupabase, createTestSession } from '../../../core/auth/testing/supabase-client.mock';
+import { AUTH_CLIENT } from '../../../core/auth/auth-client';
+import { createMockAuthClient, createTestSession } from '../../../core/auth/testing/auth-client.mock';
 import { PickerRound, RandomPickerFilters, RandomPickerItem, RandomPickerMode } from '../random-picker';
 import { RandomPickerPage } from './random-picker-page';
 
@@ -41,15 +41,15 @@ class DestinationStub {}
 describe('RandomPickerPage current-round recovery', () => {
   let fixture: ComponentFixture<RandomPickerPage>;
   let http: HttpTestingController;
-  let mock: ReturnType<typeof createMockSupabase>;
+  let mock: ReturnType<typeof createMockAuthClient>;
 
   beforeEach(async () => {
-    mock = createMockSupabase(createTestSession());
+    mock = createMockAuthClient(createTestSession());
     TestBed.configureTestingModule({
       imports: [RandomPickerPage],
       providers: [provideHttpClient(), provideHttpClientTesting(),
         provideRouter(['login', 'video-games', 'board-games'].map(path => ({ path, component: DestinationStub }))),
-        { provide: SUPABASE_CLIENT, useValue: mock.client }],
+        { provide: AUTH_CLIENT, useValue: mock.client }],
     });
     await TestBed.inject(AuthService).initialize();
     http = TestBed.inject(HttpTestingController);
@@ -387,7 +387,7 @@ describe('RandomPickerPage current-round recovery', () => {
     load(proposal('BoardGames', [board], 8));
     const session = createTestSession();
     session.user.id = 'another-user';
-    mock.emit('SIGNED_IN', session);
+    mock.emit(session);
     load();
     expect(page()['mode']()).toBe('All');
     expect(page()['visibleHistory']()).toEqual([]);

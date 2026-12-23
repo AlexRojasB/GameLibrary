@@ -5,9 +5,9 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
-import { SUPABASE_CLIENT } from '../../core/auth/supabase-client';
-import { PASSWORD_RECOVERY_CLIENT, RECOVERY_CODE } from '../../core/auth/password-recovery-client';
-import { createMockSupabase, createTestSession } from '../../core/auth/testing/supabase-client.mock';
+import { AUTH_CLIENT, AuthRequestError } from '../../core/auth/auth-client';
+import { RECOVERY_TOKEN } from '../../core/auth/password-recovery';
+import { accountOf, createMockAuthClient, createTestSession } from '../../core/auth/testing/auth-client.mock';
 import { ForgotPassword } from './forgot-password/forgot-password';
 import { ResetPassword } from './reset-password/reset-password';
 import { Login } from './login/login';
@@ -25,30 +25,29 @@ function fill(fixture: ComponentFixture<unknown>, id: string, value: string): vo
 
 describe('password reset email request', () => {
   let fixture: ComponentFixture<ForgotPassword>;
-  let mock: ReturnType<typeof createMockSupabase>;
+  let mock: ReturnType<typeof createMockAuthClient>;
   beforeEach(() => {
-    mock = createMockSupabase();
-    mock.auth.resetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
-    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: PASSWORD_RECOVERY_CLIENT, useValue: mock.client }] });
+    mock = createMockAuthClient();
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AUTH_CLIENT, useValue: mock.client }] });
     fixture = TestBed.createComponent(ForgotPassword);
     fixture.detectChanges();
   });
 
   it('validates email before requesting and blocks duplicate submissions', async () => {
     await fixture.componentInstance.onSubmit();
-    expect(mock.auth.resetPasswordForEmail).not.toHaveBeenCalled();
-    let resolve!: (value: unknown) => void;
-    mock.auth.resetPasswordForEmail.mockReturnValue(new Promise(done => resolve = done));
+    expect(mock.auth.requestPasswordReset).not.toHaveBeenCalled();
+    let resolve!: () => void;
+    mock.auth.requestPasswordReset.mockReturnValue(new Promise(done => resolve = done));
     fill(fixture, 'recovery-email', 'synthetic@example.test');
     const pending = fixture.componentInstance.onSubmit();
     await fixture.componentInstance.onSubmit();
-    expect(mock.auth.resetPasswordForEmail).toHaveBeenCalledExactlyOnceWith('synthetic@example.test', { redirectTo: window.location.origin + '/reset-password' });
-    resolve({ data: {}, error: null });
+    expect(mock.auth.requestPasswordReset).toHaveBeenCalledExactlyOnceWith('synthetic@example.test', window.location.origin + '/reset-password');
+    resolve();
     await pending;
   });
 
   it.each(['known@example.test', 'missing@example.test', 'provider-4xx@example.test'])('uses the same neutral confirmation for %s', async email => {
-    if (email.startsWith('provider')) mock.auth.resetPasswordForEmail.mockResolvedValue({ error: { status: 400, message: 'private account status' } });
+    if (email.startsWith('provider')) mock.auth.requestPasswordReset.mockRejectedValue(new AuthRequestError(400, 'private account status'));
     fill(fixture, 'recovery-email', email);
     await fixture.componentInstance.onSubmit();
     fixture.detectChanges();
@@ -58,57 +57,41 @@ describe('password reset email request', () => {
   });
 
   it.each([429, 503, 0])('handles failure %s with a safe retry message', async status => {
-    mock.auth.resetPasswordForEmail.mockRejectedValue({ status, message: 'sensitive provider details' });
+    mock.auth.requestPasswordReset.mockRejectedValue(new AuthRequestError(status, 'sensitive provider details'));
     fill(fixture, 'recovery-email', 'synthetic@example.test');
     await fixture.componentInstance.onSubmit();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(status === 429 ? 'Too many requests' : 'Unable to request');
     expect(fixture.nativeElement.textContent).not.toContain('sensitive');
-    mock.auth.resetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
+    mock.auth.requestPasswordReset.mockResolvedValue(undefined);
     await fixture.componentInstance.onSubmit();
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('If an account exists');
   });
 });
 
-describe('recovery-only password update', () => {
+describe('password update from an emailed link', () => {
   afterEach(() => vi.restoreAllMocks());
   let fixture: ComponentFixture<ResetPassword>;
-  let mock: ReturnType<typeof createMockSupabase>;
-  let normalMock: ReturnType<typeof createMockSupabase>;
-  let normalSession: ReturnType<typeof createTestSession>;
-  let normalAuth: AuthService;
-  let event: string;
-  let session: ReturnType<typeof createTestSession>;
-  async function setup(code: string | null = 'synthetic-code'): Promise<void> {
+  let mock: ReturnType<typeof createMockAuthClient>;
+  let auth: AuthService;
+  const session = createTestSession();
+
+  async function setup(token: string | null = 'synthetic-token'): Promise<void> {
+    mock = createMockAuthClient(session);
     TestBed.configureTestingModule({ providers: [
       provideRouter([{ path: 'login', component: LoginStub }]),
-      { provide: PASSWORD_RECOVERY_CLIENT, useValue: mock.client },
-      { provide: RECOVERY_CODE, useValue: () => code },
-      { provide: SUPABASE_CLIENT, useValue: normalMock.client },
+      { provide: RECOVERY_TOKEN, useValue: () => token },
+      { provide: AUTH_CLIENT, useValue: mock.client },
     ] });
-    normalAuth = TestBed.inject(AuthService);
-    await normalAuth.initialize();
+    auth = TestBed.inject(AuthService);
+    await auth.initialize();
     fixture = TestBed.createComponent(ResetPassword);
     await fixture.whenStable();
     fixture.detectChanges();
   }
-  beforeEach(() => {
-    mock = createMockSupabase();
-    session = createTestSession();
-    event = 'PASSWORD_RECOVERY';
-    mock.auth.exchangeCodeForSession.mockImplementation(async () => {
-      mock.emit(event, session);
-      return { data: { session, user: session.user }, error: null };
-    });
-    mock.auth.getSession.mockImplementation(async () => ({ data: { session }, error: null }));
-    mock.auth.updateUser.mockResolvedValue({ data: { user: session.user }, error: null });
-    mock.auth.signOut.mockResolvedValue({ error: null });
-    normalSession = createTestSession({ user: { ...session.user, id: 'ordinary-user' }, access_token: 'ordinary-access-token' });
-    normalMock = createMockSupabase(normalSession);
-  });
 
-  it('requires a fresh matching recovery exchange, preserves GL-07 toggling, and validates the new password', async () => {
+  it('preserves GL-07 toggling, validates the new password and never touches the signed-in session', async () => {
     await setup();
     const password: HTMLInputElement = fixture.nativeElement.querySelector('#reset-password');
     expect(password.type).toBe('password');
@@ -116,7 +99,7 @@ describe('recovery-only password update', () => {
     expect(password.labels?.[0].textContent).toBe('New password');
     fill(fixture, 'reset-password', 'short');
     await fixture.componentInstance.onSubmit();
-    expect(mock.auth.updateUser).not.toHaveBeenCalled();
+    expect(mock.auth.resetPassword).not.toHaveBeenCalled();
     const toggle: HTMLButtonElement = fixture.nativeElement.querySelector('button[aria-controls]');
     expect(toggle.type).toBe('button');
     expect(toggle.getAttribute('aria-label')).toBe('Show password');
@@ -134,13 +117,12 @@ describe('recovery-only password update', () => {
       expect(toggle.textContent.trim()).toBe('');
       expect(toggle.querySelectorAll('svg line')).toHaveLength(type === 'text' ? 1 : 0);
     }
-    expect(mock.auth.updateUser).not.toHaveBeenCalled();
+    expect(mock.auth.resetPassword).not.toHaveBeenCalled();
     fill(fixture, 'reset-password', 'synthetic-new-password');
     await fixture.componentInstance.onSubmit();
-    expect(mock.auth.updateUser).toHaveBeenCalledExactlyOnceWith({ password: 'synthetic-new-password' });
-    expect(mock.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
-    expect(normalMock.auth.signOut).not.toHaveBeenCalled();
-    expect(normalAuth.session()).toBe(normalSession);
+    expect(mock.auth.resetPassword).toHaveBeenCalledExactlyOnceWith('synthetic-token', 'synthetic-new-password');
+    expect(mock.auth.signOut).not.toHaveBeenCalled();
+    expect(auth.session()).toEqual(accountOf(session));
     expect(TestBed.inject(Router).url).toBe('/login');
     expect(TestBed.inject(Router).lastSuccessfulNavigation()?.extras.info).toBe('passwordResetComplete');
     expect(TestBed.inject(Router).lastSuccessfulNavigation()?.extras.state).toBeUndefined();
@@ -168,12 +150,12 @@ describe('recovery-only password update', () => {
       expect({ value: control.value, errors: control.errors, status: control.status, dirty: control.dirty, touched: control.touched }).toEqual(before);
     }
     expect(submit).not.toHaveBeenCalled();
-    expect(mock.auth.updateUser).not.toHaveBeenCalled();
-    expect(normalMock.auth.signInWithPassword).not.toHaveBeenCalled();
+    expect(mock.auth.resetPassword).not.toHaveBeenCalled();
+    expect(mock.auth.signIn).not.toHaveBeenCalled();
     (fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).click();
     await fixture.whenStable();
     expect(submit).toHaveBeenCalledTimes(1);
-    expect(mock.auth.updateUser).toHaveBeenCalledExactlyOnceWith({ password: 'synthetic-new-password' });
+    expect(mock.auth.resetPassword).toHaveBeenCalledExactlyOnceWith('synthetic-token', 'synthetic-new-password');
   });
 
   it('keeps recovery visibility independent from both ordinary password fields', async () => {
@@ -191,133 +173,54 @@ describe('recovery-only password update', () => {
     expect(login.nativeElement.querySelector('#login-password').type).toBe('text');
     expect(fixture.nativeElement.querySelector('#reset-password').type).toBe('password');
     expect(register.nativeElement.querySelector('#register-password').type).toBe('password');
-    expect(mock.auth.updateUser).not.toHaveBeenCalled();
+    expect(mock.auth.resetPassword).not.toHaveBeenCalled();
   });
 
-  it.each(['SIGNED_IN', 'INITIAL_SESSION', 'TOKEN_REFRESHED'])('rejects ordinary/restored %s context even with a valid session', async ordinary => {
-    event = ordinary;
-    await setup();
-    expect(fixture.nativeElement.querySelector('#reset-password')).toBeNull();
-    await fixture.componentInstance.onSubmit();
-    expect(mock.auth.updateUser).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.textContent).toContain('invalid, expired or already used');
-  });
-
-  it('rejects a recovery event for a different returned session', async () => {
-    mock.auth.exchangeCodeForSession.mockImplementation(async () => {
-      mock.emit('PASSWORD_RECOVERY', createTestSession({ access_token: 'other-synthetic-token' }));
-      return { data: { session }, error: null };
-    });
-    await setup();
-    expect(fixture.nativeElement.querySelector('#reset-password')).toBeNull();
-  });
-
-  it.each(['missing', 'expired', 'used', 'network'])('rejects %s links and offers another email without raw errors', async reason => {
-    if (reason === 'expired') session.expires_at = 1;
-    if (reason === 'used' || reason === 'network') mock.auth.exchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: { message: 'private token value', status: reason === 'used' ? 400 : 0 } });
-    await setup(reason === 'missing' ? null : 'synthetic-code');
+  it('offers another email when the link has no usable token', async () => {
+    await setup(null);
     expect(fixture.nativeElement.querySelector('#reset-password')).toBeNull();
     expect(fixture.nativeElement.querySelector('a[href="/forgot-password"]')).toBeTruthy();
-    expect(fixture.nativeElement.textContent).not.toContain('private token');
-    expect(normalMock.auth.signOut).not.toHaveBeenCalled(); // Invalid recovery never signs ordinary users out.
-    expect(normalAuth.session()).toBe(normalSession);
-  });
-
-  it.each(['identity', 'expiry', 'signout'])('rechecks %s before sending a new password', async reason => {
-    await setup();
-    fill(fixture, 'reset-password', 'synthetic-new-password');
-    if (reason === 'identity') mock.auth.getSession.mockResolvedValue({ data: { session: createTestSession({ user: { ...session.user, id: 'other' } }) }, error: null });
-    if (reason === 'expiry') vi.spyOn(Date, 'now').mockReturnValue(session.expires_at! * 1000 + 1);
-    if (reason === 'signout') mock.emit('SIGNED_OUT', null);
+    expect(fixture.nativeElement.textContent).toContain('invalid, expired or already used');
     await fixture.componentInstance.onSubmit();
-    expect(mock.auth.updateUser).not.toHaveBeenCalled();
-    vi.restoreAllMocks();
+    expect(mock.auth.resetPassword).not.toHaveBeenCalled();
   });
 
-  it('retries only recovery cleanup after an acknowledged update, preserving the normal session', async () => {
+  it.each([[400, false], [0, true], [503, true]])('never repeats a failed update (%s) or shows provider details', async (status, uncertain) => {
     await setup();
-    mock.auth.signOut.mockResolvedValueOnce({ error: { status: 503 } });
+    mock.auth.resetPassword.mockRejectedValue(new AuthRequestError(status, 'PRIVATE_DETAIL'));
     fill(fixture, 'reset-password', 'synthetic-new-password');
+    await fixture.componentInstance.onSubmit();
     await fixture.componentInstance.onSubmit();
     fixture.detectChanges();
+    expect(mock.auth.resetPassword).toHaveBeenCalledTimes(1);
     expect(fixture.nativeElement.querySelector('#reset-password')).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('Retry sign-out');
-    expect(fixture.nativeElement.textContent).toContain('recovery session');
-    expect(fixture.nativeElement.textContent).not.toContain('private cleanup');
-    await fixture.componentInstance.retryCleanup();
-    expect(mock.auth.updateUser).toHaveBeenCalledTimes(1);
-    expect(normalMock.auth.signOut).not.toHaveBeenCalled();
-    expect(normalAuth.session()).toBe(normalSession);
-    expect(TestBed.inject(Router).url).toBe('/login');
+    expect(fixture.nativeElement.textContent.includes('Unable to confirm')).toBe(uncertain);
+    expect(fixture.nativeElement.textContent).not.toContain('PRIVATE_DETAIL');
+    expect(auth.isAuthenticated()).toBe(true);
   });
 
-  it.each(['same-account', 'different-account', 'changed-during-cleanup'])('does not disrupt a %s normal session on success', async normal => {
-    if (normal === 'same-account') {
-      normalSession = createTestSession({ access_token: 'ordinary-session-for-same-account' });
-      normalMock.auth.getSession.mockResolvedValue({ data: { session: normalSession }, error: null });
-    }
+  it('keeps the form when the service asks to wait', async () => {
     await setup();
-    if (normal === 'changed-during-cleanup') mock.auth.signOut.mockImplementation(async () => {
-      normalSession = createTestSession({ user: { ...session.user, id: 'new-ordinary-user' }, access_token: 'new-ordinary-token' });
-      normalMock.emit('SIGNED_IN', normalSession);
-      return { error: null };
-    });
+    mock.auth.resetPassword.mockRejectedValueOnce(new AuthRequestError(429));
     fill(fixture, 'reset-password', 'synthetic-new-password');
-    await fixture.componentInstance.onSubmit();
-    expect(normalMock.auth.signOut).not.toHaveBeenCalled();
-    expect(normalMock.auth.signInWithPassword).not.toHaveBeenCalled();
-    expect(normalAuth.session()).toBe(normalSession);
-    expect(normalAuth.isAuthenticated()).toBe(true);
-    expect(mock.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
-    expect(TestBed.inject(Router).url).toBe('/login');
-  });
-
-  it('does not repeat an uncertain/failed update or show raw provider errors', async () => {
-    await setup();
-    mock.auth.updateUser.mockRejectedValue(new Error('private request/password details'));
-    fill(fixture, 'reset-password', 'synthetic-new-password');
-    await fixture.componentInstance.onSubmit();
     await fixture.componentInstance.onSubmit();
     fixture.detectChanges();
-    expect(mock.auth.updateUser).toHaveBeenCalledTimes(1);
-    expect(fixture.nativeElement.textContent).toContain('Unable to confirm');
-    expect(fixture.nativeElement.textContent).not.toContain('private request');
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Too many requests');
+    await fixture.componentInstance.onSubmit();
+    expect(TestBed.inject(Router).url).toBe('/login');
   });
 
-  it('blocks duplicate updates and does not navigate or end the normal session after destruction', async () => {
+  it('blocks duplicate updates and does not navigate after destruction', async () => {
     await setup();
-    let resolve!: (value: unknown) => void;
-    mock.auth.updateUser.mockReturnValue(new Promise(done => resolve = done));
+    let resolve!: () => void;
+    mock.auth.resetPassword.mockReturnValue(new Promise(done => resolve = done));
     fill(fixture, 'reset-password', 'synthetic-new-password');
     const pending = fixture.componentInstance.onSubmit();
-    await Promise.resolve();
     await fixture.componentInstance.onSubmit();
-    expect(mock.auth.updateUser).toHaveBeenCalledTimes(1);
+    expect(mock.auth.resetPassword).toHaveBeenCalledTimes(1);
     fixture.destroy();
-    resolve({ data: { user: session.user }, error: null });
+    resolve();
     await pending;
-    expect(normalMock.auth.signOut).not.toHaveBeenCalled();
-    expect(normalAuth.session()).toBe(normalSession);
     expect(TestBed.inject(Router).url).not.toBe('/login');
-  });
-
-  it('cleans a delayed verified session without enabling a destroyed screen', async () => {
-    let resolve!: (value: unknown) => void;
-    mock.auth.exchangeCodeForSession.mockReturnValue(new Promise(done => resolve = done));
-    // Cannot await whenStable while the exchange is deliberately unresolved.
-    TestBed.configureTestingModule({ providers: [provideRouter([]),
-      { provide: PASSWORD_RECOVERY_CLIENT, useValue: mock.client },
-      { provide: RECOVERY_CODE, useValue: () => 'synthetic-code' },
-      { provide: SUPABASE_CLIENT, useValue: normalMock.client },
-    ] });
-    fixture = TestBed.createComponent(ResetPassword);
-    mock.emit('PASSWORD_RECOVERY', session);
-    fixture.destroy();
-    resolve({ data: { session }, error: null });
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(mock.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
-    expect(normalMock.auth.signOut).not.toHaveBeenCalled();
-    expect(mock.auth.updateUser).not.toHaveBeenCalled();
   });
 });

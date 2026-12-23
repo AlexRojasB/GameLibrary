@@ -119,7 +119,7 @@ Feature 011 security milestone, 2026-11-21 -- Authorized local implementation:
 
 Temporarily reject legacy Steam account linking unconditionally in the new binary.
 Show linking unavailable and remove initiation actions; preserve existing links,
-configured explicit preview/import, unlink, manual catalog and Supabase authentication.
+configured explicit preview/import, unlink, manual catalog and Neon authentication.
 This narrow exception supersedes historical linking-availability requirements below.
 It does not approve v2 activation or claim old replicas/in-flight requests are revoked.
 See specs/011-steam-integration/linking-retirement.md. Deployment requires separate
@@ -524,7 +524,7 @@ Cover images are optional.
 Each Game has at most one current cover: an external CoverImageUrl, a managed
 CoverUploadId, or neither. CoverImageUrl remains external-only in the database
 AND API responses; it is null for a managed cover. Existing external URLs remain
-unchanged. Managed covers use private Supabase Storage bucket game-covers, not
+unchanged. Managed covers use private Neon Object Storage bucket game-covers, not
 image bytes/Base64 in PostgreSQL or a public image URL.
 
 The user may manually paste, edit or explicitly clear an external URL. The unified

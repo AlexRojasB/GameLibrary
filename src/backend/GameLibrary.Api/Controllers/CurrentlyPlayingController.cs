@@ -15,7 +15,7 @@ public sealed class CurrentlyPlayingController(CurrentlyPlayingService selection
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct)
     {
-        var userId = User.GetSupabaseUserId();
+        var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
         return Ok(ToResponse(await selections.GetAsync(userId, ct)));
     }
@@ -23,7 +23,7 @@ public sealed class CurrentlyPlayingController(CurrentlyPlayingService selection
     [HttpPut]
     public async Task<IActionResult> Select(SelectGameRequest request, CancellationToken ct)
     {
-        var userId = User.GetSupabaseUserId();
+        var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
         if (request.GameId is not { } gameId || gameId == Guid.Empty)
             return Problem(title: "Game is required", statusCode: StatusCodes.Status400BadRequest);

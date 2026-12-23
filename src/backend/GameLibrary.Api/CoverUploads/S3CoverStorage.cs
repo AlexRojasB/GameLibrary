@@ -1,13 +1,14 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Text.Json;
+using System.Xml;
+using System.Xml.Linq;
 using GameLibrary.Core.CoverUploads;
 using Microsoft.Extensions.Options;
 
 namespace GameLibrary.Api.CoverUploads;
 
-public sealed class SupabaseCoverStorage(HttpClient http, IOptions<CoverUploadOptions> options,
-    IHostEnvironment environment, ILogger<SupabaseCoverStorage> logger) : ICoverStorage
+public sealed class S3CoverStorage(HttpClient http, IOptions<CoverUploadOptions> options,
+    IHostEnvironment environment, ILogger<S3CoverStorage> logger) : ICoverStorage
 {
     private const int MaxMetadataBytes = 16 * 1024;
     public string? StorageNamespace => options.Value.GetStorageConfiguration(environment)?.StorageNamespace;
@@ -28,17 +29,11 @@ public sealed class SupabaseCoverStorage(HttpClient http, IOptions<CoverUploadOp
         ExecuteAsync(storageNamespace, objectKey, async (config, token) =>
         {
             CoverStorageSafety.CheckJpeg(jpeg, jpeg.Length);
-            using var request = Request(config, HttpMethod.Post, $"object/{config.Bucket}/{objectKey}");
-            request.Headers.Add("x-upsert", "false");
-            request.Content = new ByteArrayContent(jpeg);
-            request.Content.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+            using var request = Request(config, HttpMethod.Put, $"{config.Bucket}/{objectKey}", jpeg);
+            request.Headers.IfNoneMatch.Add(EntityTagHeaderValue.Any); // Never overwrite.
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
-            if (response.StatusCode is not HttpStatusCode.OK and not HttpStatusCode.Created)
-                throw CoverStorageSafety.Unavailable();
-            using var json = JsonDocument.Parse(await ReadBoundedAsync(response.Content, MaxMetadataBytes, token));
-            if (!json.RootElement.TryGetProperty("Key", out var key)
-                || key.GetString() != config.Bucket + "/" + objectKey)
-                throw CoverStorageSafety.Unavailable();
+            if (response.StatusCode != HttpStatusCode.OK) throw CoverStorageSafety.Unavailable();
+            await ReadBoundedAsync(response.Content, MaxMetadataBytes, token);
             return true;
         }, ct);
 
@@ -46,7 +41,7 @@ public sealed class SupabaseCoverStorage(HttpClient http, IOptions<CoverUploadOp
         ExecuteAsync(storageNamespace, objectKey, async (config, token) =>
         {
             if (expectedBytes is < 5 or > CoverLimits.MaxOutputBytes) throw CoverStorageSafety.Unavailable();
-            using var request = Request(config, HttpMethod.Get, $"object/authenticated/{config.Bucket}/{objectKey}");
+            using var request = Request(config, HttpMethod.Get, $"{config.Bucket}/{objectKey}");
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
             if (response.StatusCode != HttpStatusCode.OK
                 || !string.Equals(response.Content.Headers.ContentType?.MediaType, "image/jpeg", StringComparison.OrdinalIgnoreCase)
@@ -62,7 +57,7 @@ public sealed class SupabaseCoverStorage(HttpClient http, IOptions<CoverUploadOp
     public Task DeleteAsync(string storageNamespace, string objectKey, CancellationToken ct) =>
         ExecuteAsync(storageNamespace, objectKey, async (config, token) =>
         {
-            using var request = Request(config, HttpMethod.Delete, $"object/{config.Bucket}/{objectKey}");
+            using var request = Request(config, HttpMethod.Delete, $"{config.Bucket}/{objectKey}");
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
             if (response.StatusCode is HttpStatusCode.OK or HttpStatusCode.NoContent)
             {
@@ -71,9 +66,9 @@ public sealed class SupabaseCoverStorage(HttpClient http, IOptions<CoverUploadOp
             }
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
-                using var json = JsonDocument.Parse(await ReadBoundedAsync(response.Content, MaxMetadataBytes, token));
-                // A route, tenant or bucket 404 is not evidence that this object was deleted.
-                if (json.RootElement.TryGetProperty("code", out var code) && code.GetString() == "NoSuchKey")
+                // A route, branch or bucket 404 is not evidence that this object was deleted.
+                if (ParseXml(await ReadBoundedAsync(response.Content, MaxMetadataBytes, token)) is { Name.LocalName: "Error" } error
+                    && error.Elements().Any(element => element.Name.LocalName == "Code" && element.Value == "NoSuchKey"))
                     return true;
             }
             throw CoverStorageSafety.Unavailable();
@@ -88,7 +83,7 @@ public sealed class SupabaseCoverStorage(HttpClient http, IOptions<CoverUploadOp
         {
             ct.ThrowIfCancellationRequested();
             var config = options.Value.GetStorageConfiguration(environment) ?? throw CoverStorageSafety.Unavailable();
-            if (http.DefaultRequestHeaders.Authorization is not null || http.DefaultRequestHeaders.Contains("apikey"))
+            if (http.DefaultRequestHeaders.Authorization is not null)
                 throw CoverStorageSafety.Unavailable();
             if (!verifyOnly)
                 CoverStorageSafety.CheckLocator(config.StorageNamespace, storageNamespace!, objectKey!);
@@ -100,7 +95,7 @@ public sealed class SupabaseCoverStorage(HttpClient http, IOptions<CoverUploadOp
             throw new OperationCanceledException(ct);
         }
         catch (Exception ex) when (ex is CoverException or HttpRequestException or IOException
-            or OperationCanceledException or JsonException or InvalidOperationException)
+            or OperationCanceledException or XmlException or InvalidOperationException)
         {
             // Do not log exceptions, provider bodies, URLs, keys or configuration values.
             logger.LogWarning("Private cover storage operation failed; check trusted namespace, bucket configuration and provider availability.");
@@ -110,28 +105,31 @@ public sealed class SupabaseCoverStorage(HttpClient http, IOptions<CoverUploadOp
 
     private async Task VerifyBucketAsync(CoverStorageConfiguration config, CancellationToken ct)
     {
-        using var request = Request(config, HttpMethod.Get, $"bucket/{config.Bucket}");
+        using var request = Request(config, HttpMethod.Get, config.Bucket + "?acl");
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         if (response.StatusCode != HttpStatusCode.OK) throw CoverStorageSafety.Unavailable();
-        using var json = JsonDocument.Parse(await ReadBoundedAsync(response.Content, MaxMetadataBytes, ct));
-        var bucket = json.RootElement;
-        if (!bucket.TryGetProperty("id", out var id) || id.GetString() != config.Bucket
-            || !bucket.TryGetProperty("name", out var name) || name.GetString() != config.Bucket
-            || !bucket.TryGetProperty("public", out var isPublic) || isPublic.ValueKind != JsonValueKind.False
-            || !bucket.TryGetProperty("file_size_limit", out var limit) || !limit.TryGetInt64(out var maxBytes)
-            || maxBytes != CoverLimits.MaxOutputBytes
-            || !bucket.TryGetProperty("allowed_mime_types", out var types) || types.ValueKind != JsonValueKind.Array
-            || types.GetArrayLength() != 1 || types[0].GetString() != "image/jpeg")
+        var acl = ParseXml(await ReadBoundedAsync(response.Content, MaxMetadataBytes, ct));
+        // Group grantees (AllUsers, AuthenticatedUsers) are how S3 expresses public access.
+        if (acl.Name.LocalName != "AccessControlPolicy"
+            || !acl.Elements().Any(element => element.Name.LocalName == "AccessControlList")
+            || acl.Descendants().Any(element => element.Name.LocalName == "URI"))
             throw CoverStorageSafety.Unavailable();
-        // This verifies settings, NOT effective anon/authenticated RLS denial. Deployment must prove that separately.
     }
 
-    private static HttpRequestMessage Request(CoverStorageConfiguration config, HttpMethod method, string path)
+    // XmlReader's defaults prohibit DTDs and resolve nothing external.
+    private static XElement ParseXml(byte[] bytes)
+    {
+        using var stream = new MemoryStream(bytes);
+        using var reader = XmlReader.Create(stream);
+        return XElement.Load(reader);
+    }
+
+    private static HttpRequestMessage Request(CoverStorageConfiguration config, HttpMethod method, string path, byte[]? jpeg = null)
     {
         var request = new HttpRequestMessage(method, new Uri(config.BaseUri, path));
-        request.Headers.Add("apikey", config.Credential);
-        if (config.LegacyCredential)
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", config.Credential);
+        if (jpeg is not null)
+            request.Content = new ByteArrayContent(jpeg) { Headers = { ContentType = new MediaTypeHeaderValue("image/jpeg") } };
+        S3RequestSigner.Sign(request, jpeg ?? [], config, DateTimeOffset.UtcNow);
         request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };
         return request;
     }

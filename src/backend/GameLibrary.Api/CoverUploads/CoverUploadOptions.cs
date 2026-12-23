@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json;
 
 namespace GameLibrary.Api.CoverUploads;
 
@@ -7,7 +6,9 @@ public sealed class CoverUploadOptions
 {
     public bool Enabled { get; set; }
     public string? StorageBaseUrl { get; set; }
-    public string? StorageCredential { get; set; }
+    public string StorageRegion { get; set; } = "us-east-2";
+    public string? StorageAccessKeyId { get; set; }
+    public string? StorageSecretAccessKey { get; set; }
     public string Bucket { get; set; } = "game-covers";
     public bool AllowLocalHttp { get; set; }
 
@@ -37,47 +38,28 @@ public sealed class CoverUploadOptions
             || segment.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not '-' and not '_' and not '.')))
             return null;
 
-        var credential = StorageCredential;
-        if (string.IsNullOrEmpty(credential) || credential.Length > 8192
-            || value.Contains(credential, StringComparison.Ordinal)
-            || credential.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not '_' and not '-' and not '.'))
-            return null;
-
-        var legacy = !credential.StartsWith("sb_secret_", StringComparison.Ordinal);
-        if (legacy)
-        {
-            // This only rejects accidental anon/user JWT configuration. Supabase verifies the signature.
-            var parts = credential.Split('.');
-            if (parts.Length != 3 || parts.Any(string.IsNullOrEmpty)) return null;
-            try
-            {
-                var payload = parts[1].Replace('-', '+').Replace('_', '/');
-                payload = payload.PadRight((payload.Length + 3) / 4 * 4, '=');
-                using var json = JsonDocument.Parse(Convert.FromBase64String(payload));
-                if (!json.RootElement.TryGetProperty("role", out var role)
-                    || role.ValueKind != JsonValueKind.String || role.GetString() != "service_role")
-                    return null;
-            }
-            catch (Exception ex) when (ex is FormatException or JsonException or InvalidOperationException)
-            {
-                return null;
-            }
-        }
-        else if (credential.Length == "sb_secret_".Length || credential.Contains('.'))
+        if (!IsToken(StorageRegion, 64) || !IsToken(StorageAccessKeyId, 256) || !IsToken(StorageSecretAccessKey, 256)
+            || value.Contains(StorageSecretAccessKey!, StringComparison.Ordinal))
             return null;
 
         var baseUri = new Uri(uri.GetLeftPart(UriPartial.Authority) + path + "/");
-        return new CoverStorageConfiguration(baseUri, baseUri.AbsoluteUri + Bucket, Bucket, credential, legacy);
+        return new CoverStorageConfiguration(baseUri, baseUri.AbsoluteUri + Bucket, Bucket,
+            StorageRegion, StorageAccessKeyId!, StorageSecretAccessKey!);
     }
+
+    private static bool IsToken(string? value, int maxLength) =>
+        !string.IsNullOrEmpty(value) && value.Length <= maxLength
+        && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
 }
 
 // Not a record: generated ToString output must never include a credential.
 internal sealed class CoverStorageConfiguration(Uri baseUri, string storageNamespace, string bucket,
-    string credential, bool legacyCredential)
+    string region, string accessKeyId, string secretAccessKey)
 {
     internal Uri BaseUri { get; } = baseUri;
     internal string StorageNamespace { get; } = storageNamespace;
     internal string Bucket { get; } = bucket;
-    internal string Credential { get; } = credential;
-    internal bool LegacyCredential { get; } = legacyCredential;
+    internal string Region { get; } = region;
+    internal string AccessKeyId { get; } = accessKeyId;
+    internal string SecretAccessKey { get; } = secretAccessKey;
 }

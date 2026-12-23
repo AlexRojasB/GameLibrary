@@ -1,8 +1,8 @@
 import { bootstrapApplication } from '@angular/platform-browser';
 import { appConfig } from './app/app.config';
 import { App } from './app/app';
-import { captureRecoveryCode, RECOVERY_CODE } from './app/core/auth/password-recovery-client';
+import { captureRecoveryToken, RECOVERY_TOKEN } from './app/core/auth/password-recovery';
 
-const recoveryCode = captureRecoveryCode();
-bootstrapApplication(App, { ...appConfig, providers: [...appConfig.providers, { provide: RECOVERY_CODE, useValue: recoveryCode }] })
+const recoveryToken = captureRecoveryToken();
+bootstrapApplication(App, { ...appConfig, providers: [...appConfig.providers, { provide: RECOVERY_TOKEN, useValue: recoveryToken }] })
   .catch((err) => console.error(err));

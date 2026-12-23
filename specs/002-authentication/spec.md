@@ -1,5 +1,7 @@
 # 002 — Authentication
 
+> **Superseded in part by [spec 038](../038-neon-auth-and-covers/spec.md) (2026-12-23):** the identity provider is now Neon Auth, without `supabase-js`. Identity and isolation rules still apply.
+
 ## Status
 
 `Draft`

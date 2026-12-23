@@ -5,8 +5,8 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { AuthService } from '../../core/auth/auth.service';
-import { SUPABASE_CLIENT } from '../../core/auth/supabase-client';
-import { createMockSupabase, createTestSession } from '../../core/auth/testing/supabase-client.mock';
+import { AUTH_CLIENT } from '../../core/auth/auth-client';
+import { createMockAuthClient, createTestSession } from '../../core/auth/testing/auth-client.mock';
 
 import { BoardGame } from './board-game';
 import { BoardGamesList } from './board-games/board-games-list/board-games-list';
@@ -40,7 +40,7 @@ describe('Library Edit opens the game on its Manage page', () => {
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: SUPABASE_CLIENT, useValue: createMockSupabase(createTestSession()).client },
+        { provide: AUTH_CLIENT, useValue: createMockAuthClient(createTestSession()).client },
       ],
     });
     await TestBed.inject(AuthService).initialize();

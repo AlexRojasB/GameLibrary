@@ -5,26 +5,26 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Home } from './home';
 import { AuthService } from '../../../core/auth/auth.service';
-import { SUPABASE_CLIENT } from '../../../core/auth/supabase-client';
-import { createMockSupabase, createTestSession } from '../../../core/auth/testing/supabase-client.mock';
+import { AUTH_CLIENT } from '../../../core/auth/auth-client';
+import { createMockAuthClient, createTestSession } from '../../../core/auth/testing/auth-client.mock';
 import { CurrentlyPlaying, CurrentlyPlayingItem } from '../../currently-playing/currently-playing.service';
 
 describe('Home', () => {
   let fixture: ComponentFixture<Home>;
   let httpMock: HttpTestingController;
-  let authMock: ReturnType<typeof createMockSupabase>;
+  let authMock: ReturnType<typeof createMockAuthClient>;
 
   const isShelfCount = (url: string) => url.includes('/library?') || url.endsWith('/platforms') || url.endsWith('/play-log');
 
   function configure(session = createTestSession(), keepShelfCounts = false): AuthService {
-    authMock = createMockSupabase(session);
+    authMock = createMockAuthClient(session);
     TestBed.configureTestingModule({
       imports: [Home],
       providers: [
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: SUPABASE_CLIENT, useValue: authMock.client },
+        { provide: AUTH_CLIENT, useValue: authMock.client },
       ],
     });
     fixture = TestBed.createComponent(Home);
@@ -337,7 +337,7 @@ describe('Home', () => {
     const pending = submit();
     if (change === 'navigation') fixture.destroy();
     else if (change === 'logout') auth.clearLocalSession();
-    else authMock.emit('SIGNED_IN', createTestSession({ user: { ...createTestSession().user, id: 'other' } }));
+    else authMock.emit(createTestSession({ user: { ...createTestSession().user, id: 'other' } }));
     expect(pending.cancelled).toBe(true);
     if (change !== 'navigation') {
       fixture.detectChanges();

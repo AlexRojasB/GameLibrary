@@ -9,14 +9,14 @@ namespace GameLibrary.Api.Controllers;
 public class AuthController : ControllerBase
 {
     /// <summary>
-    /// Authentication verification endpoint: returns the authenticated Supabase user ID
+    /// Authentication verification endpoint: returns the authenticated user ID
     /// (the validated JWT <c>sub</c>) or 401 when unauthenticated.
     /// </summary>
     [Authorize]
     [HttpGet("me")]
     public IActionResult Me()
     {
-        var userId = User.GetSupabaseUserId();
+        var userId = User.GetUserId();
         if (userId is null)
         {
             return Unauthorized();

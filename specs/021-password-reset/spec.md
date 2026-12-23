@@ -1,5 +1,7 @@
 # GL-08 — Password reset
 
+> **Superseded in part by [spec 038](../038-neon-auth-and-covers/spec.md) (2026-12-23):** reset links now carry a single-use token, not a PKCE code, and passwords need 8 characters.
+
 Status: owner-requested local implementation for review. Branch
 `feature/password-reset`, based on freshly fetched origin/dev
 `d7554317ffb7b5cce6e06fd622a5996e69d3ee10` (merged PR #21).

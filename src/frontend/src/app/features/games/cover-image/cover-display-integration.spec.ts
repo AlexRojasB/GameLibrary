@@ -4,8 +4,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { SUPABASE_CLIENT } from '../../../core/auth/supabase-client';
-import { createMockSupabase, createTestSession } from '../../../core/auth/testing/supabase-client.mock';
+import { AUTH_CLIENT } from '../../../core/auth/auth-client';
+import { createMockAuthClient, createTestSession } from '../../../core/auth/testing/auth-client.mock';
 import { API_BASE_URL, apiTokenInterceptor } from '../../../core/auth/token.interceptor';
 import { LibraryItem } from '../../library/library';
 import { LibraryPage } from '../../library/library-page/library-page';
@@ -45,11 +45,11 @@ describe('Managed cover page integration', () => {
       static override createObjectURL = createUrl;
       static override revokeObjectURL = revokeUrl;
     });
-    const mock = createMockSupabase(createTestSession());
+    const mock = createMockAuthClient(createTestSession());
     TestBed.configureTestingModule({ providers: [
       provideRouter([]), provideHttpClient(withInterceptors([apiTokenInterceptor])), provideHttpClientTesting(),
       { provide: API_BASE_URL, useValue: 'https://api.example.test' },
-      { provide: SUPABASE_CLIENT, useValue: mock.client },
+      { provide: AUTH_CLIENT, useValue: mock.client },
     ] });
     await TestBed.inject(AuthService).initialize();
     http = TestBed.inject(HttpTestingController);

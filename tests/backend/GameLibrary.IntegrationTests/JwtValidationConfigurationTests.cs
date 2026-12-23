@@ -1,42 +1,50 @@
+using GameLibrary.Api.Auth;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.Tokens;
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 namespace GameLibrary.IntegrationTests;
 
 /// <summary>
-/// Verifies the production Supabase JWT validation configuration on the unmodified host
-/// without a live network call: metadata/JWKS discovery, audience, claim mapping, and full
-/// signature/issuer/audience/lifetime validation.
+/// Verifies the production Neon Auth JWT validation configuration on the unmodified host
+/// without a live network call.
 /// </summary>
-public class JwtValidationConfigurationTests : IClassFixture<WebApplicationFactory<Program>>
+public class JwtValidationConfigurationTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
-    private readonly WebApplicationFactory<Program> _factory;
-
-    public JwtValidationConfigurationTests(WebApplicationFactory<Program> factory)
-    {
-        _factory = factory;
-    }
-
     [Fact]
-    public void BearerOptions_UseSupabaseMetadataAndFullValidation()
+    public void BearerOptions_UseNeonKeysAndFullValidation()
     {
-        var options = _factory.Services
+        var options = factory.Services
             .GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
             .Get(JwtBearerDefaults.AuthenticationScheme);
 
-        Assert.Equal(
-            "https://iramzxpjbnldhebykzhx.supabase.co/auth/v1/.well-known/openid-configuration",
-            options.MetadataAddress);
-        Assert.Contains("authenticated", options.TokenValidationParameters.ValidAudiences);
+        var keys = Assert.IsType<ConfigurationManager<OpenIdConnectConfiguration>>(options.ConfigurationManager);
+        Assert.Equal(NeonAuthTestEnvironment.BaseUrl + "/.well-known/jwks.json", keys.MetadataAddress);
+        Assert.Equal("https://auth.example.invalid", options.TokenValidationParameters.ValidIssuer);
+        Assert.Equal("https://auth.example.invalid", options.TokenValidationParameters.ValidAudience);
         Assert.False(options.MapInboundClaims);
         Assert.True(options.TokenValidationParameters.ValidateIssuer);
         Assert.True(options.TokenValidationParameters.ValidateAudience);
         Assert.True(options.TokenValidationParameters.ValidateLifetime);
-        Assert.True(options.TokenValidationParameters.ValidateIssuerSigningKey);
-        Assert.Contains(SecurityAlgorithms.EcdsaSha256, options.TokenValidationParameters.ValidAlgorithms);
-        Assert.Contains(SecurityAlgorithms.RsaSha256, options.TokenValidationParameters.ValidAlgorithms);
+        Assert.Equal(["EdDSA"], options.TokenValidationParameters.ValidAlgorithms);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("auth.example.invalid/neondb/auth")]
+    [InlineData("http://auth.example.invalid/neondb/auth")]
+    [InlineData("https://user:password@auth.example.invalid/neondb/auth")]
+    [InlineData("https://auth.example.invalid/neondb/auth?key=value")]
+    public void Missing_or_unsafe_Auth_URL_fails_at_startup(string? value)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [NeonAuth.BaseUrlSetting] = value }).Build();
+        var error = Assert.Throws<InvalidOperationException>(() => NeonAuth.Configure(new JwtBearerOptions(), configuration));
+        Assert.Contains(NeonAuth.BaseUrlSetting, error.Message);
     }
 }

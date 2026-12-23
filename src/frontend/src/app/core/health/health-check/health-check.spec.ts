@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { SUPABASE_CLIENT } from '../../auth/supabase-client';
-import { createMockSupabase } from '../../auth/testing/supabase-client.mock';
+import { AUTH_CLIENT } from '../../auth/auth-client';
+import { createMockAuthClient } from '../../auth/testing/auth-client.mock';
 
 import { HealthCheck } from './health-check';
 
@@ -15,7 +15,7 @@ describe('HealthCheck', () => {
     await TestBed.configureTestingModule({
       imports: [HealthCheck],
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
-        { provide: SUPABASE_CLIENT, useValue: createMockSupabase().client }],
+        { provide: AUTH_CLIENT, useValue: createMockAuthClient().client }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(HealthCheck);

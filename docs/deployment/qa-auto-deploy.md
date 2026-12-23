@@ -17,10 +17,10 @@ commit** to the existing QA services only:
    for `/health`.
 4. **frontend**: `vercel deploy --prod --skip-domain` to the existing QA project, then
    promotes only the `game-library-qa-web.vercel.app` alias. It checks the served bundle
-   (QA API origin, no development Supabase project, cache headers) and rolls the alias
+   (QA API origin, no Supabase client, `/api/auth` answers, cache headers) and rolls the alias
    back automatically if a check fails.
 
-Not automated: Neon migrations and grants, Supabase Auth settings, Railway/Vercel
+Not automated: Neon migrations and grants, Neon Auth and Storage settings, Railway/Vercel
 variables, Steam flags. No production resource is referenced.
 
 ## One-time owner setup

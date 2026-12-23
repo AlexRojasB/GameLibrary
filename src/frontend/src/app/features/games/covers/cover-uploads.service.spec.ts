@@ -1,7 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
 
 import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -16,7 +15,7 @@ describe('authenticated cover upload API', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [
       provideHttpClient(withInterceptors([apiTokenInterceptor])), provideHttpClientTesting(),
-      { provide: AuthService, useValue: { accessToken: signal('test-access-token') } },
+      { provide: AuthService, useValue: { apiToken: () => 'test-access-token' } },
     ] });
     service = TestBed.inject(CoverUploadsService);
     http = TestBed.inject(HttpTestingController);

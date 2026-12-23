@@ -1,14 +1,14 @@
 import { HttpClient } from '@angular/common/http';
 import { DestroyRef, effect, inject, Injectable } from '@angular/core';
-import { Session } from '@supabase/supabase-js';
 import { Observable, Subscriber, Subscription } from 'rxjs';
 
+import { AuthSession } from '../../../core/auth/auth-client';
 import { AuthService } from '../../../core/auth/auth.service';
 import { API_BASE_URL } from '../../../core/auth/token.interceptor';
 
 interface ContentRequest {
   id: string;
-  session: Session;
+  session: AuthSession;
   listeners: Set<Subscriber<Blob>>;
   subscription: Subscription | null;
 }
@@ -62,7 +62,7 @@ export class CoverContentCoordinator {
   private synchronizeSession(): void {
     const session = this.auth.session();
     if (session !== this.session) {
-      // Session snapshots also invalidate a same-user logout/login (or token replacement).
+      // Session snapshots also invalidate a same-user logout/login.
       this.session = session;
       this.cancelAll();
     }

@@ -1,5 +1,7 @@
 # GL-06 / GL-08 — Remember me, remember email and change password
 
+> **Superseded in part by [spec 038](../038-neon-auth-and-covers/spec.md) (2026-12-23):** session storage, "Keep me signed in" and password length now follow spec 038.
+
 Status: implementation for review on a branch targeting dev. GL-06 (keep session)
 and the missing half of GL-08 (change password while signed in). Password reset
 (spec 021) and show/hide (specs 020/024) are unchanged.

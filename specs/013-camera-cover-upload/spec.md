@@ -1,5 +1,7 @@
 # 013 - Camera & Cover Upload
 
+> **Superseded in part by [spec 038](../038-neon-auth-and-covers/spec.md) (2026-12-23):** covers are stored in Neon Object Storage. The upload, privacy and cleanup rules still apply.
+
 ## Status And Authority
 
 `Approved`

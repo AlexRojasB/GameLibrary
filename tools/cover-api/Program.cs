@@ -344,8 +344,9 @@ internal static class Gate
                     services.Configure<CoverUploadOptions>(options =>
                     {
                         options.Enabled = enabled;
-                        options.StorageBaseUrl = validConfiguration ? provider.BaseUrl : "http://not-loopback.invalid/storage/v1/";
-                        options.StorageCredential = StorageFixture.Credential;
+                        options.StorageBaseUrl = validConfiguration ? provider.BaseUrl : "http://not-loopback.invalid/";
+                        options.StorageAccessKeyId = StorageFixture.AccessKeyId;
+                        options.StorageSecretAccessKey = StorageFixture.Secret;
                         options.AllowLocalHttp = true;
                     });
                     services.AddLogging(logging => logging.ClearProviders());

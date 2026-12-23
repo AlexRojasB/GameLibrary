@@ -30,7 +30,7 @@ public class RandomPickerController : ControllerBase
     [HttpPost("pick")]
     public async Task<IActionResult> Pick([FromBody] RandomPickerPickRequest request, CancellationToken ct)
     {
-        var userId = User.GetSupabaseUserId();
+        var userId = User.GetUserId();
         if (userId is null)
         {
             return Unauthorized();
@@ -115,7 +115,7 @@ public class RandomPickerController : ControllerBase
     private async Task<IActionResult> Guarded(Func<string, Task<IActionResult>> action)
     {
         Response.Headers.CacheControl = "private, no-store";
-        var user = User.GetSupabaseUserId();
+        var user = User.GetUserId();
         if (user is null) return Unauthorized();
         try { return await action(user); }
         catch (InvalidRandomPickerQueryException ex)

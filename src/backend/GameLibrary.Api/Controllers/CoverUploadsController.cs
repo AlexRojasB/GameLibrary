@@ -52,19 +52,19 @@ public sealed class CoverUploadsController(CoverUploadService covers, CoverImage
             }
         }
         var canonical = processor.Process(bytes);
-        var result = await covers.UploadAsync(User.GetSupabaseUserId()!, canonical, ct);
+        var result = await covers.UploadAsync(User.GetUserId()!, canonical, ct);
         return CreatedAtAction(nameof(Status), new { id = result.Id }, result);
     }
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Status(Guid id, CancellationToken ct) =>
-        Ok(await covers.StatusAsync(User.GetSupabaseUserId()!, id, ct));
+        Ok(await covers.StatusAsync(User.GetUserId()!, id, ct));
 
     [HttpGet("{id:guid}/content")]
     [HttpHead("{id:guid}/content")]
     public async Task<IActionResult> Content(Guid id, CancellationToken ct)
     {
-        var bytes = await covers.ContentAsync(User.GetSupabaseUserId()!, id, ct);
+        var bytes = await covers.ContentAsync(User.GetUserId()!, id, ct);
         Response.Headers.ContentDisposition = "inline; filename=\"cover.jpg\"";
         Response.ContentType = "image/jpeg";
         Response.ContentLength = bytes.Length;
@@ -75,7 +75,7 @@ public sealed class CoverUploadsController(CoverUploadService covers, CoverImage
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Cancel(Guid id, CancellationToken ct)
     {
-        await covers.CancelAsync(User.GetSupabaseUserId()!, id, ct);
+        await covers.CancelAsync(User.GetUserId()!, id, ct);
         return Accepted();
     }
 }

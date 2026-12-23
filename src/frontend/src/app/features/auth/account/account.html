@@ -25,7 +25,7 @@
         <app-password-visibility-icon [visible]="visible().next" />
       </button>
     </div>
-    <p id="account-new-password-help">Use at least 6 characters.</p>
+    <p id="account-new-password-help">Use at least 8 characters.</p>
 
     <label for="account-confirm-password">Confirm new password</label>
     <div class="auth-form__password-field">
@@ -41,7 +41,7 @@
       <p class="auth-form__error" role="alert">Enter your current password.</p>
     }
     @if (form.controls.newPassword.touched && form.controls.newPassword.invalid) {
-      <p class="auth-form__error" role="alert">New password must be at least 6 characters.</p>
+      <p class="auth-form__error" role="alert">New password must be at least 8 characters.</p>
     }
     @if (form.controls.confirmPassword.touched && (form.controls.confirmPassword.invalid || form.hasError('mismatch'))) {
       <p class="auth-form__error" role="alert">Passwords do not match.</p>
