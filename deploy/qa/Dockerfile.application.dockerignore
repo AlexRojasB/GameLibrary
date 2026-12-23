@@ -15,6 +15,7 @@
 **/obj
 **/.env*
 **/appsettings.*.json
+!src/backend/GameLibrary.Api/appsettings.Production.json
 **/*.user
 **/*.pfx
 **/*.pem
