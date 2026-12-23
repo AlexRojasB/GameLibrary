@@ -1,0 +1,141 @@
+name: Deploy production
+
+# Manual only, from `main` only. Nothing deploys on push or merge (spec 039).
+# Targets come from the GitHub environment `production`; until the owner creates the
+# production services and fills it in, the `check` job stops the run.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish. Must match src/frontend/package.json'
+        required: true
+      migrations_applied:
+        description: 'I backed up the production database and applied every migration of this version'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  RAILWAY_CLI: '@railway/cli@5.74.0'
+  VERCEL_CLI: 'vercel@65.14.0'
+
+jobs:
+  check:
+    name: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check version, migrations and production targets
+        env:
+          VERSION: ${{ inputs.version }}
+          MIGRATIONS_APPLIED: ${{ inputs.migrations_applied }}
+          API_URL: ${{ vars.API_URL }}
+          WEB_DOMAIN: ${{ vars.WEB_DOMAIN }}
+          NEON_AUTH_URL: ${{ vars.NEON_AUTH_URL }}
+          RAILWAY_SERVICE_ID: ${{ vars.RAILWAY_SERVICE_ID }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+        run: bash deploy/production/check-release.sh
+
+  ci:
+    name: ci
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
+  backend:
+    name: deploy backend (Railway)
+    needs: ci
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.15.0'
+      - name: Deploy this commit to the production service
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_SERVICE_ID: ${{ vars.RAILWAY_SERVICE_ID }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          test -n "$RAILWAY_TOKEN" || { echo "::error::RAILWAY_TOKEN secret (production project token) is missing"; exit 1; }
+          npx --yes "$RAILWAY_CLI" up --ci --service "$RAILWAY_SERVICE_ID" --message "production $VERSION $GITHUB_SHA"
+      - name: Wait until the API and its database answer
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          for _ in $(seq 1 30); do
+            if curl -fsS --max-time 15 "$API_URL/health/ready" >/dev/null; then echo "ready"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::The production API is not ready. Roll it back in Railway."; exit 1
+
+  frontend:
+    name: deploy frontend (Vercel)
+    needs: backend
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 20
+    env:
+      API_URL: ${{ vars.API_URL }}
+      WEB_DOMAIN: ${{ vars.WEB_DOMAIN }}
+      NEON_AUTH_URL: ${{ vars.NEON_AUTH_URL }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.15.0'
+      - name: Build on Vercel without moving the production domain
+        id: deploy
+        run: |
+          set -euo pipefail
+          test -n "$VERCEL_TOKEN" || { echo "::error::VERCEL_TOKEN secret is missing"; exit 1; }
+          url=$(npx --yes "$VERCEL_CLI" deploy --prod --skip-domain --yes --token "$VERCEL_TOKEN" \
+            --build-env API_BASE_URL="$API_URL" \
+            --build-env NEON_AUTH_BASE_URL="$NEON_AUTH_URL" --env NEON_AUTH_BASE_URL="$NEON_AUTH_URL" \
+            --meta releaseCommit="$GITHUB_SHA" --meta releaseSource=github-actions)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Move the production domain, verify, roll back on failure
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          set -euo pipefail
+          prev=$(npx --yes "$VERCEL_CLI" inspect "$WEB_DOMAIN" --token "$VERCEL_TOKEN" 2>&1 | grep -oE 'dpl_[A-Za-z0-9]+' | head -1 || true)
+          echo "Previous production deployment: ${prev:-none}"
+          npx --yes "$VERCEL_CLI" alias set "$URL" "$WEB_DOMAIN" --token "$VERCEL_TOKEN"
+          ok=true
+          curl -fsS "https://$WEB_DOMAIN/" > index.html || ok=false
+          main=$(grep -oE 'main-[A-Z0-9]+\.js' index.html | head -1 || true)
+          if [ -n "$main" ]; then curl -fsS "https://$WEB_DOMAIN/$main" > main.js || ok=false; else ok=false; fi
+          grep -qF "${API_URL#https://}" main.js 2>/dev/null || ok=false
+          # Signed out, Neon Auth answers exactly `null` through the same-origin function.
+          [ "$(curl -fsS "https://$WEB_DOMAIN/api/auth/get-session")" = null ] || ok=false
+          if [ "$ok" != true ]; then
+            echo "::error::The served site failed its checks (API origin or login)."
+            if [ -n "$prev" ]; then
+              npx --yes "$VERCEL_CLI" alias set "$prev" "$WEB_DOMAIN" --token "$VERCEL_TOKEN"
+              echo "Domain rolled back to $prev"
+            fi
+            exit 1
+          fi
+          echo "Production serves $main from $URL (commit $GITHUB_SHA)."

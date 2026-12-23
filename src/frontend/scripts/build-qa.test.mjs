@@ -46,6 +46,12 @@ test('only the API origin enters the bundle, with test auth always disabled', ()
   });
 });
 
+test('API_BASE_URL selects the production API and is validated the same way', () => {
+  const production = { ...valid, API_BASE_URL: 'https://api.example.com/' };
+  assert.equal(qaEnvironment(production).apiBaseUrl, 'https://api.example.com');
+  assert.throws(() => qaEnvironment({ ...valid, API_BASE_URL: 'http://api.example.com' }), /^Error: API_BASE_URL/);
+});
+
 for (const name of Object.keys(valid)) {
   test(`missing ${name} fails before building`, () => {
     assert.throws(() => qaEnvironment({ ...valid, [name]: undefined }), new RegExp(name));
