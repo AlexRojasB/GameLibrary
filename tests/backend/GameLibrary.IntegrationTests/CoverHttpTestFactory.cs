@@ -29,7 +29,7 @@ public sealed class CoverHttpTestFactory(
         builder.UseSetting("CoverUploads:Enabled", uploadsEnabled.ToString());
         // No real credentials or remote provider fallback, including developer user-secrets.
         builder.UseSetting("CoverUploads:StorageBaseUrl", "");
-        builder.UseSetting("CoverUploads:StorageCredential", "");
+        builder.UseSetting("CoverUploads:StorageSecretAccessKey", "");
         builder.UseSetting("E2E:CoverUploads:Enabled", "false");
         builder.UseSetting("AllowedOrigins:0", "https://cover-http-client.test");
         builder.ConfigureTestServices(services =>
@@ -46,7 +46,7 @@ public sealed class CoverHttpTestFactory(
             {
                 options.Configuration = null!;
                 options.ConfigurationManager = null;
-                options.MetadataAddress = null!;
+                options.ConfigurationManager = null;
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuer = true,

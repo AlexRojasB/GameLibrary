@@ -21,7 +21,7 @@ public class PlayLogController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
     {
-        var userId = User.GetSupabaseUserId();
+        var userId = User.GetUserId();
         if (userId is null)
         {
             return Unauthorized();
@@ -34,7 +34,7 @@ public class PlayLogController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreatePlayLogEntryRequestDto? request, CancellationToken ct)
     {
-        var userId = User.GetSupabaseUserId();
+        var userId = User.GetUserId();
         if (userId is null)
         {
             return Unauthorized();
@@ -66,7 +66,7 @@ public class PlayLogController : ControllerBase
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdatePlayLogEntryRequestDto? request, CancellationToken ct)
     {
-        var userId = User.GetSupabaseUserId();
+        var userId = User.GetUserId();
         if (userId is null)
         {
             return Unauthorized();

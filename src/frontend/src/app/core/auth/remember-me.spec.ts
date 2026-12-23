@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 
-import { AuthService } from './auth.service';
+import { AuthService, SESSION_STORAGE_KEY } from './auth.service';
 import { getRememberedEmail, setRememberedEmail } from './remembered-account';
-import { isSessionRemembered, rememberAwareStorage, SESSION_PERSISTENCE_KEY, setSessionRemembered, SUPABASE_CLIENT } from './supabase-client';
-import { createMockSupabase, createTestSession } from './testing/supabase-client.mock';
+import { AUTH_CLIENT, AuthRequestError } from './auth-client';
+import { isSessionRemembered, rememberAwareStorage, SESSION_PERSISTENCE_KEY, setSessionRemembered } from './session-storage';
+import { createMockAuthClient, createTestSession } from './testing/auth-client.mock';
 
 describe('GL-06 Remember me storage', () => {
   beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
@@ -44,21 +45,21 @@ describe('GL-06 Remember me storage', () => {
     expect(sessionStorage.getItem('sb-token')).toBeNull();
   });
 
-  it('stores the preference before the SDK persists the signed-in session', async () => {
-    const mock = createMockSupabase();
-    const seen: boolean[] = [];
-    mock.auth.signInWithPassword.mockImplementation(async () => {
-      seen.push(isSessionRemembered());
-      return { data: { session: createTestSession(), user: createTestSession().user }, error: null };
-    });
-    TestBed.configureTestingModule({ providers: [{ provide: SUPABASE_CLIENT, useValue: mock.client }] });
+  it('asks for a matching session lifetime and keeps the account in the chosen store', async () => {
+    const mock = createMockAuthClient();
+    TestBed.configureTestingModule({ providers: [{ provide: AUTH_CLIENT, useValue: mock.client }] });
     const auth = TestBed.inject(AuthService);
     await auth.initialize();
+    mock.auth.getSession.mockResolvedValue(createTestSession());
 
     await auth.signIn('user@example.com', 'password', false);
+    expect(localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toContain('session-1');
     await auth.signIn('user@example.com', 'password');
+    expect(localStorage.getItem(SESSION_STORAGE_KEY)).toContain('session-1');
+    expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
 
-    expect(seen).toEqual([false, true]);
+    expect(mock.auth.signIn.mock.calls.map((call) => call[2])).toEqual([false, true]);
   });
 
   it('remembers the account email independently from the session', () => {
@@ -73,74 +74,44 @@ describe('GL-06 Remember me storage', () => {
 });
 
 describe('GL-08 AuthService.changePassword', () => {
-  function setup() {
-    const session = createTestSession();
-    const mock = createMockSupabase(session);
-    TestBed.configureTestingModule({ providers: [{ provide: SUPABASE_CLIENT, useValue: mock.client }] });
-    return { mock, auth: TestBed.inject(AuthService), session };
+  async function setup(session: ReturnType<typeof createTestSession> | null = createTestSession()) {
+    const mock = createMockAuthClient(session);
+    TestBed.configureTestingModule({ providers: [{ provide: AUTH_CLIENT, useValue: mock.client }] });
+    const auth = TestBed.inject(AuthService);
+    await auth.initialize();
+    return { mock, auth };
   }
 
-  it('verifies the current password for the same account, updates it and signs out other sessions', async () => {
-    const { mock, auth, session } = setup();
-    await auth.initialize();
-    mock.auth.signInWithPassword.mockResolvedValue({ data: { session, user: session.user }, error: null });
-    mock.auth.updateUser.mockResolvedValue({ data: { user: session.user }, error: null });
-    mock.auth.signOut.mockResolvedValue({ error: null });
+  it('changes the password and adopts the replacement session', async () => {
+    const { mock, auth } = await setup();
+    mock.auth.getSession.mockResolvedValue(createTestSession({ id: 'session-2', access_token: 'new-token' }));
+    await auth.changePassword('old-secret', 'new-secret');
+    expect(mock.auth.changePassword).toHaveBeenCalledExactlyOnceWith('old-secret', 'new-secret');
+    expect(auth.session()?.id).toBe('session-2');
+    expect(auth.accessToken()).toBe('new-token');
+  });
 
-    await expect(auth.changePassword('old-secret', 'new-secret')).resolves.toEqual({ otherSessionsSignedOut: true });
-
-    expect(mock.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'user@example.com', password: 'old-secret' });
-    expect(mock.auth.updateUser).toHaveBeenCalledWith({ password: 'new-secret', current_password: 'old-secret' });
-    expect(mock.auth.signOut).toHaveBeenCalledWith({ scope: 'others' });
+  it('reports success even when reading the replacement session fails', async () => {
+    const { mock, auth } = await setup();
+    mock.auth.getSession.mockRejectedValue(new AuthRequestError(0));
+    await expect(auth.changePassword('old-secret', 'new-secret')).resolves.toBeUndefined();
     expect(auth.isAuthenticated()).toBe(true);
   });
 
-  it('rejects a wrong current password without updating', async () => {
-    const { mock, auth } = setup();
-    await auth.initialize();
-    mock.auth.signInWithPassword.mockResolvedValue({ data: { session: null, user: null }, error: { message: 'Invalid login credentials' } });
-
-    await expect(auth.changePassword('wrong', 'new-secret')).rejects.toThrow('Current password is incorrect.');
-    expect(mock.auth.updateUser).not.toHaveBeenCalled();
-  });
-
-  it('never updates when re-authentication returns another account', async () => {
-    const { mock, auth } = setup();
-    await auth.initialize();
-    const other = createTestSession({ user: { ...createTestSession().user, id: 'user-2' } });
-    mock.auth.signInWithPassword.mockResolvedValue({ data: { session: other, user: other.user }, error: null });
-
-    await expect(auth.changePassword('old-secret', 'new-secret')).rejects.toThrow();
-    expect(mock.auth.updateUser).not.toHaveBeenCalled();
-  });
-
-  it('maps provider update errors to safe messages', async () => {
-    const { mock, auth, session } = setup();
-    await auth.initialize();
-    mock.auth.signInWithPassword.mockResolvedValue({ data: { session, user: session.user }, error: null });
-    mock.auth.updateUser.mockResolvedValue({ data: { user: null }, error: { message: 'New password should be different from the old password.' } });
-
-    await expect(auth.changePassword('same-secret', 'same-secret')).rejects.toThrow('New password must be different from your current password.');
-    expect(mock.auth.signOut).not.toHaveBeenCalled();
-  });
-
-  it('reports a password change even when signing out other sessions fails', async () => {
-    const { mock, auth, session } = setup();
-    await auth.initialize();
-    mock.auth.signInWithPassword.mockResolvedValue({ data: { session, user: session.user }, error: null });
-    mock.auth.updateUser.mockResolvedValue({ data: { user: session.user }, error: null });
-    mock.auth.signOut.mockRejectedValue(new Error('network'));
-
-    await expect(auth.changePassword('old-secret', 'new-secret')).resolves.toEqual({ otherSessionsSignedOut: false });
+  it.each([
+    [400, 'INVALID_PASSWORD', 'Current password is incorrect.'],
+    [400, 'PASSWORD_TOO_SHORT', 'Password must be at least 8 characters.'],
+    [401, 'UNAUTHORIZED', 'Your session has expired. Sign in again.'],
+    [400, 'PRIVATE_PROVIDER_DETAIL', 'Unable to complete that action. Please try again.'],
+  ])('maps %s %s to a safe message', async (status, code, message) => {
+    const { mock, auth } = await setup();
+    mock.auth.changePassword.mockRejectedValue(new AuthRequestError(status, code));
+    await expect(auth.changePassword('old-secret', 'new-secret')).rejects.toThrow(message);
   });
 
   it('requires a signed-in session', async () => {
-    const mock = createMockSupabase(null);
-    TestBed.configureTestingModule({ providers: [{ provide: SUPABASE_CLIENT, useValue: mock.client }] });
-    const auth = TestBed.inject(AuthService);
-    await auth.initialize();
-
-    await expect(auth.changePassword('a', 'bbbbbb')).rejects.toThrow('Your session has expired. Sign in again.');
-    expect(mock.auth.signInWithPassword).not.toHaveBeenCalled();
+    const { mock, auth } = await setup(null);
+    await expect(auth.changePassword('a', 'bbbbbbbb')).rejects.toThrow('Your session has expired. Sign in again.');
+    expect(mock.auth.changePassword).not.toHaveBeenCalled();
   });
 });

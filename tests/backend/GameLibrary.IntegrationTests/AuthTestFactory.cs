@@ -9,7 +9,7 @@ namespace GameLibrary.IntegrationTests;
 
 /// <summary>
 /// Test factory that post-configures the Bearer JWT options to validate against a
-/// known symmetric test signing key. This disables Supabase metadata/JWKS discovery so
+/// known symmetric test signing key. This disables the Neon JWKS download so
 /// the authorization-behavior tests run deterministically offline. No test-only branch
 /// is added to Program.cs; the production JWT configuration is asserted separately by
 /// <see cref="JwtValidationConfigurationTests"/>.
@@ -25,7 +25,7 @@ public sealed class AuthTestFactory : WebApplicationFactory<Program>
                 options =>
                 {
                     options.Configuration = null!;
-                    options.MetadataAddress = null!;
+                    options.ConfigurationManager = null;
                     options.TokenValidationParameters = new TokenValidationParameters
                     {
                         ValidateIssuer = true,

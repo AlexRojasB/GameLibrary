@@ -39,6 +39,9 @@
         </span>
       </div>
     }
+    @if (showShell && signOutError()) {
+      <p class="app-shell__error" role="alert">{{ signOutError() }}</p>
+    }
     <router-outlet />
   </main>
   @if (showShell) {

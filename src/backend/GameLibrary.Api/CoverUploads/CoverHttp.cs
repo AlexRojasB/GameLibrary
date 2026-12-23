@@ -57,7 +57,7 @@ internal static class CoverHttp
     }
 
     private static RateLimitPartition<string> Window(HttpContext context, bool active, int permits, TimeSpan window) =>
-        active && context.User.GetSupabaseUserId() is { } subject
+        active && context.User.GetUserId() is { } subject
             ? RateLimitPartition.GetFixedWindowLimiter(subject, _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = permits, Window = window, QueueLimit = 0, AutoReplenishment = true,

@@ -1,23 +1,22 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Session } from '@supabase/supabase-js';
 
 import { AuthService } from './auth.service';
-import { SUPABASE_CLIENT } from './supabase-client';
+import { ActiveSession, AUTH_CLIENT } from './auth-client';
 import { API_BASE_URL, apiTokenInterceptor, isApiOrigin } from './token.interceptor';
-import { createMockSupabase, createTestSession } from './testing/supabase-client.mock';
+import { createMockAuthClient, createTestSession } from './testing/auth-client.mock';
 
 describe('apiTokenInterceptor', () => {
   const API = 'http://localhost:5218';
 
-  function configure(apiBaseUrl: string, session: Session | null = createTestSession()): AuthService {
-    const mock = createMockSupabase(session);
+  function configure(apiBaseUrl: string, session: ActiveSession | null = createTestSession()): AuthService {
+    const mock = createMockAuthClient(session);
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([apiTokenInterceptor])),
         provideHttpClientTesting(),
-        { provide: SUPABASE_CLIENT, useValue: mock.client },
+        { provide: AUTH_CLIENT, useValue: mock.client },
         { provide: API_BASE_URL, useValue: apiBaseUrl },
       ],
     });
@@ -62,6 +61,31 @@ describe('apiTokenInterceptor', () => {
     const req = httpMock.expectOne(`${API}/auth/me`);
     expect(req.request.headers.get('Authorization')).toBeNull();
     req.flush({});
+  });
+
+  it('waits for a renewed token before sending, and fails like a lost connection when it cannot renew', async () => {
+    const auth = configure(API, createTestSession({ expires_at: 0 }));
+    await auth.initialize();
+    const http = TestBed.inject(HttpClient);
+    const httpMock = TestBed.inject(HttpTestingController);
+    const getSession = vi.spyOn(TestBed.inject(AUTH_CLIENT), 'getSession');
+
+    getSession.mockResolvedValue(createTestSession({ access_token: 'renewed-token', expires_at: 0 }));
+    http.get(`${API}/auth/me`).subscribe();
+    httpMock.expectNone(`${API}/auth/me`);
+    await vi.waitFor(() => {
+      const req = httpMock.expectOne(`${API}/auth/me`);
+      expect(req.request.headers.get('Authorization')).toBe('Bearer renewed-token');
+      req.flush({});
+    });
+
+    getSession.mockRejectedValue(new Error('offline'));
+    const failure = vi.fn();
+    http.get(`${API}/auth/me`).subscribe({ error: failure });
+    await vi.waitFor(() => expect(failure).toHaveBeenCalled());
+    expect(failure.mock.calls[0][0].status).toBe(0);
+    httpMock.expectNone(`${API}/auth/me`);
+    expect(auth.isAuthenticated()).toBe(true);
   });
 
   it('does not attach the token when apiBaseUrl is empty', async () => {

@@ -27,7 +27,7 @@ public class VideoGamesController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
     {
-        var userId = User.GetSupabaseUserId();
+        var userId = User.GetUserId();
         if (userId is null)
         {
             return Unauthorized();
@@ -40,7 +40,7 @@ public class VideoGamesController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateVideoGameRequest? request, CancellationToken ct)
     {
-        var userId = User.GetSupabaseUserId();
+        var userId = User.GetUserId();
         if (userId is null)
         {
             return Unauthorized();
@@ -66,7 +66,7 @@ public class VideoGamesController : ControllerBase
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateVideoGameRequest? request, CancellationToken ct)
     {
-        var userId = User.GetSupabaseUserId();
+        var userId = User.GetUserId();
         if (userId is null)
         {
             return Unauthorized();
@@ -96,7 +96,7 @@ public class VideoGamesController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
-        var userId = User.GetSupabaseUserId();
+        var userId = User.GetUserId();
         if (userId is null)
         {
             return Unauthorized();

@@ -26,7 +26,7 @@ public sealed class CoverImagesController : ControllerBase
     [EnableRateLimiting("CoverImageSearch")]
     public async Task<IActionResult> Search([FromBody] ApiCoverImageSearchRequest? request, CancellationToken ct)
     {
-        var userId = User.GetSupabaseUserId();
+        var userId = User.GetUserId();
         if (userId is null)
         {
             return Unauthorized();

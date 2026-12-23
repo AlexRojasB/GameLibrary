@@ -2,18 +2,19 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Component } from '@angular/core';
 import { App } from './app';
-import { SUPABASE_CLIENT } from './core/auth/supabase-client';
-import { createMockSupabase } from './core/auth/testing/supabase-client.mock';
+import { AUTH_CLIENT } from './core/auth/auth-client';
+import { createMockAuthClient } from './core/auth/testing/auth-client.mock';
 
 @Component({ selector: 'app-route-stub', template: '' })
 class RouteStub {}
 
 describe('App', () => {
+  let mock: ReturnType<typeof createMockAuthClient>;
   beforeEach(async () => {
-    const mock = createMockSupabase();
+    mock = createMockAuthClient();
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([{ path: 'play-log', component: RouteStub }]), { provide: SUPABASE_CLIENT, useValue: mock.client }],
+      providers: [provideRouter([{ path: 'play-log', component: RouteStub }]), { provide: AUTH_CLIENT, useValue: mock.client }],
     }).compileComponents();
   });
 
@@ -91,6 +92,26 @@ describe('App', () => {
     expect(account?.getAttribute('href')).toBe('/account');
     expect(account?.getAttribute('aria-label')).toMatch(/^Account settings for /);
     expect(element.querySelector('.app-shell__avatar')?.textContent?.trim()).toMatch(/^[A-Z]$/);
+  });
+
+  it('says so when Log out could not be confirmed, and leaves only when it is', async () => {
+    const router = TestBed.inject(Router);
+    router.resetConfig([{ path: '', component: RouteStub }, { path: 'login', component: RouteStub }]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const logout = async () => {
+      element.querySelector<HTMLButtonElement>('.app-shell__account button')!.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    mock.auth.signOut.mockRejectedValueOnce(new Error('offline'));
+    await logout();
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('You are still signed in.');
+    expect(router.url).toBe('/');
+    await logout();
+    expect(router.url).toBe('/login');
+    expect(element.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('does not mark Manage active on Play Log', async () => {

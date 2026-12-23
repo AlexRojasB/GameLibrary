@@ -72,7 +72,7 @@ TypeScript.
 
 Angular PWA.
 
-supabase-js for authentication.
+The same-origin Neon Auth client in core/auth (no Auth SDK).
 
 Angular services/signals/local state.
 
@@ -90,15 +90,15 @@ EF Core.
 
 Npgsql.
 
-Supabase JWT bearer validation.
+Neon Auth JWT bearer validation (EdDSA).
 
 Data/Auth:
 
-Supabase PostgreSQL.
+Neon PostgreSQL.
 
-Supabase Auth.
+Neon Auth.
 
-Feature 013 permits a private Supabase Storage bucket for managed game covers only.
+Feature 013 permits a private Neon Object Storage bucket for managed game covers only.
 Its approved specification defines the narrow upload/proxy/cleanup boundary and
 conditional image-processing dependencies; this is not approval of general media
 storage or direct browser Storage access.
@@ -149,11 +149,11 @@ the Architecture Specification is explicitly changed first.
 
 Authentication and Security
 
-Supabase Auth is the identity provider.
+Neon Auth is the identity provider (spec 038).
 
-Angular authenticates using supabase-js.
+Angular authenticates through /api/auth on its own origin, forwarded by api/auth.mjs.
 
-Angular sends the Supabase access token to ASP.NET Core as a Bearer JWT.
+Angular sends the Neon Auth access token to ASP.NET Core as a Bearer JWT.
 
 The API derives the authenticated user from the validated token.
 
@@ -178,7 +178,7 @@ Do not expose:
 
 Database credentials.
 
-Supabase service-role credentials.
+Neon storage credentials or API keys.
 
 Server-only secrets.
 
@@ -207,13 +207,13 @@ Use PostgreSQL relational constraints where appropriate.
 
 Do not:
 
-Manually create/edit application tables in the Supabase dashboard.
+Manually create/edit application tables in the Neon console.
 
-Add a second Supabase migration workflow for the application schema.
+Add a second migration workflow for the application schema.
 
-Modify Supabase-managed auth.* schema.
+Modify the Neon-managed neon_auth.* schema.
 
-Manage Supabase storage.* tables through EF or direct SQL. Use supported Storage
+Manage storage metadata through EF or direct SQL. Use supported Storage
 APIs for bucket/object operations; application cover metadata remains EF-owned.
 
 Use EF Core InMemory as a substitute for important PostgreSQL

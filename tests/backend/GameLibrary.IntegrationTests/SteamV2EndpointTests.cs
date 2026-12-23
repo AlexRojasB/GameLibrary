@@ -64,7 +64,7 @@ public sealed class SteamV2Factory(string connection, string environment = "Test
         builder.UseSetting("PrivateQa:DisableCoverCleanup", "true");
         builder.UseSetting("CoverUploads:Enabled", "false");
         builder.UseSetting("CoverUploads:StorageBaseUrl", "");
-        builder.UseSetting("CoverUploads:StorageCredential", "");
+        builder.UseSetting("CoverUploads:StorageSecretAccessKey", "");
         builder.UseSetting("SteamIntegration:Enabled", "true");
         builder.UseSetting("SteamIntegration:SecureLinkingEnabled", "true");
         builder.UseSetting("SteamIntegration:PublicApiBaseUrl", api);
@@ -76,7 +76,7 @@ public sealed class SteamV2Factory(string connection, string environment = "Test
         {
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
             {
-                options.Configuration = null!; options.MetadataAddress = null!;
+                options.Configuration = null!; options.ConfigurationManager = null;
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuer = true, ValidIssuer = TestTokens.Issuer, ValidateAudience = true,

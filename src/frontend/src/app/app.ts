@@ -15,6 +15,7 @@ export class App {
   protected readonly router = inject(Router);
 
   protected readonly signingOut = signal(false);
+  protected readonly signOutError = signal('');
   protected readonly email = computed(() => this.auth.session()?.user.email ?? '');
   /** GL-35: a 44px account button with the email's first letter. */
   protected readonly accountInitial = computed(() => (this.email().trim()[0] ?? 'A').toUpperCase());
@@ -36,9 +37,12 @@ export class App {
 
   protected async onLogout(): Promise<void> {
     this.signingOut.set(true);
+    this.signOutError.set('');
     try {
       await this.auth.signOut();
       await this.router.navigateByUrl('/login');
+    } catch {
+      this.signOutError.set('You are still signed in. Check your connection and try again.');
     } finally {
       this.signingOut.set(false);
     }

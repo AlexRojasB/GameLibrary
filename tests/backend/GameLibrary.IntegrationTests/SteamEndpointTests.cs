@@ -2108,7 +2108,7 @@ public sealed class DisabledSteamTestFactory : WebApplicationFactory<Program>
                 options =>
                 {
                     options.Configuration = null!;
-                    options.MetadataAddress = null!;
+                    options.ConfigurationManager = null;
                     options.TokenValidationParameters = new TokenValidationParameters
                     {
                         ValidateIssuer = true,
@@ -2147,7 +2147,7 @@ public sealed class MissingWebApiKeyTestFactory : WebApplicationFactory<Program>
                 options =>
                 {
                     options.Configuration = null!;
-                    options.MetadataAddress = null!;
+                    options.ConfigurationManager = null;
                     options.TokenValidationParameters = new TokenValidationParameters
                     {
                         ValidateIssuer = true,

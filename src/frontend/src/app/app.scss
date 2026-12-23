@@ -218,6 +218,15 @@
   }
 }
 
+.app-shell__error {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 30%, var(--color-line));
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--color-danger) 10%, var(--color-surface-raised));
+  color: var(--color-danger);
+}
+
 @media (min-width: 760px) {
   .app-shell {
     padding-bottom: 0;

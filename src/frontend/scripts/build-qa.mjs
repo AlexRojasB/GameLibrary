@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { neonAuthBaseUrl } from '../api/auth.mjs';
 
 const frontend = fileURLToPath(new URL('../', import.meta.url));
 
@@ -21,17 +22,11 @@ function httpsOrigin(value, name) {
 
 export function qaEnvironment(env) {
   const apiBaseUrl = httpsOrigin(env.QA_API_BASE_URL, 'QA_API_BASE_URL');
-  const supabaseUrl = httpsOrigin(env.QA_SUPABASE_URL, 'QA_SUPABASE_URL');
-  if (!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(supabaseUrl)
-      || supabaseUrl === 'https://iramzxpjbnldhebykzhx.supabase.co') {
-    throw new Error('QA_SUPABASE_URL must select a separate hosted QA project, not the existing development project.');
-  }
-  const supabaseKey = env.QA_SUPABASE_PUBLISHABLE_KEY;
-  if (typeof supabaseKey !== 'string' || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(supabaseKey)) {
-    throw new Error('QA_SUPABASE_PUBLISHABLE_KEY must be a public publishable key, never a server secret or JWT.');
-  }
+  // Checked here so a deployment without it never replaces a working one. It is
+  // run-time configuration of api/auth.mjs and stays out of the browser bundle.
+  neonAuthBaseUrl(env.NEON_AUTH_BASE_URL);
   // Explicit allowlist: never serialize process.env or any server-side configuration.
-  return { apiBaseUrl, supabaseUrl, supabaseKey, e2e: { enabled: false } };
+  return { apiBaseUrl, e2e: { enabled: false } };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -100,7 +100,7 @@ Feature 011 security milestone, 2026-11-21 -- Authorized local implementation:
 Legacy linking is unconditionally rejected at API and Core boundaries in the new
 binary, not controlled by an enable flag. HTTP tombstones carry no linking authority
 and may return a constant anonymous 410; all private application operations retain
-Supabase JWT authorization. No v2 routes, migration, shared fence, worker, dependency
+Neon JWT authorization. No v2 routes, migration, shared fence, worker, dependency
 or infrastructure is introduced. Existing links/explicit imports/unlink remain usable.
 Global retirement needs separately authorized removal/drain of every old writer and
 uncertain transaction reconciliation. Source-only rejection is not that barrier.
@@ -131,7 +131,7 @@ See specs/013-camera-cover-upload/native-runtime-resource-decision.md.
 Feature 013 amendment, 2026-10-28 -- Approved design:
 
 Sections 21/30/31 approve the narrow private-cover upload/normalization exception:
-backend multipart upload to private Supabase Storage bucket game-covers, one
+backend multipart upload to private Neon Object Storage bucket game-covers, one
 authenticated API image-byte proxy, one EF lifecycle table/current Game reference,
 and bounded cleanup in the existing API process. No signed URLs are generated or
 exposed. Angular -> ASP.NET Core/Core -> EF/PostgreSQL remains authoritative, with
@@ -240,7 +240,7 @@ abstractions.
 4. Approved High-Level Architecture
 
                     +----------------------+
-                    |    Supabase Auth     |
+                    |    Neon Auth         |
                     | Registration / Login |
                     | Sessions / JWT       |
                     +----------+-----------+
@@ -251,7 +251,7 @@ abstractions.
 | Angular PWA                                    |
 |                                                |
 | UI / UX                                        |
-| Supabase Auth client                           |
+| Neon Auth client                               |
 | Services / Signals / Local state               |
 | Volatile Random Picker session                 |
 +----------------------+-------------------------+
@@ -262,7 +262,7 @@ abstractions.
 +------------------------------------------------+
 | ASP.NET Core Web API                           |
 |                                                |
-| Supabase JWT validation                        |
+| Neon JWT validation                            |
 | User isolation                                 |
 | Domain/application rules                       |
 | Search / filtering / sorting                   |
@@ -273,13 +273,13 @@ abstractions.
                        | Npgsql / TLS
                        v
 +------------------------------------------------+
-| Supabase PostgreSQL                            |
+| Neon PostgreSQL                                |
 |                                                |
 | Application schema                             |
-| Supabase-managed auth schema                   |
+| Neon-managed auth schema                       |
 +------------------------------------------------+
 
-Supabase is used as:
+Neon is used as:
 
 Managed PostgreSQL hosting.
 
@@ -288,11 +288,11 @@ Authentication provider.
 Private object storage for Feature 013's single managed cover per Game, accessed
 only through the ASP.NET Core backend (section 21), not directly by Angular.
 
-Supabase is not the application backend.
+Neon is not the application backend.
 
 Angular does not directly access application database tables in the MVP.
 
-Angular does not directly access Supabase Storage for managed covers. The API
+Angular does not directly access Neon Object Storage for managed covers. The API
 accesses the private game-covers bucket through a narrow Storage HTTP adapter.
 
 5. Technology Choices
@@ -309,7 +309,7 @@ Angular forms.
 
 Angular PWA/service worker.
 
-supabase-js for authentication flows.
+A same-origin Neon Auth client for authentication flows (spec 038).
 
 Use Angular services, signals and local/component state where
 appropriate.
@@ -327,17 +327,17 @@ EF Core.
 
 Npgsql PostgreSQL provider.
 
-JWT bearer authentication validating Supabase-issued access tokens.
+JWT bearer authentication validating Neon-issued access tokens.
 
 ASP.NET Core Identity is not used.
 
 Database, Auth and Private Storage
 
-Supabase PostgreSQL.
+Neon PostgreSQL.
 
-Supabase Auth.
+Neon Auth.
 
-Supabase Storage, private game-covers bucket for the bounded cover flow in section 21.
+Neon Object Storage, private game-covers bucket for the bounded cover flow in section 21.
 
 6. Repository Structure
 
@@ -376,7 +376,7 @@ Responsibilities:
 
 HTTP endpoints.
 
-Supabase JWT validation.
+Neon JWT validation.
 
 Authentication/authorization boundary.
 
@@ -428,14 +428,14 @@ Platforms.
 RandomPicker.
 
 Authentication belongs primarily at the API boundary because user
-identity is supplied by Supabase.
+identity is supplied by Neon.
 
 VideoGame and BoardGame are logical areas within Games, not separate
 projects or services.
 
 9. Authentication
 
-Supabase Auth is the approved identity provider.
+Neon Auth is the approved identity provider.
 
 It handles:
 
@@ -451,9 +451,10 @@ Password reset.
 
 Email verification where configured.
 
-Angular uses supabase-js for authentication.
+Angular calls /api/auth on its own origin; a Vercel function forwards it to Neon Auth
+(spec 038), so the HttpOnly session cookie is first-party.
 
-After authentication, Angular sends the Supabase access token to the
+After authentication, Angular sends the Neon access token to the
 API:
 
 Authorization: Bearer <access-token>
@@ -464,11 +465,11 @@ from the token's sub claim.
 The API must never trust a user ID supplied by the client for
 authorization.
 
-Authentication secrets or privileged Supabase credentials must never be
+Authentication secrets or privileged Neon credentials must never be
 exposed to Angular.
 
 Prefer standards-based JWT/JWKS validation supported by the current
-Supabase configuration rather than hard-coding long-lived signing
+Neon configuration rather than hard-coding long-lived signing
 secrets when possible.
 
 10. Authorization and User Isolation
@@ -477,7 +478,7 @@ The ASP.NET Core API is the only application component permitted to
 access application database tables.
 
 Every Library, Game, LibraryEntry and user-owned Platform operation must
-be scoped to the authenticated Supabase user ID.
+be scoped to the authenticated Neon user ID.
 
 User isolation is authoritative on the backend.
 
@@ -497,18 +498,18 @@ Angular does not directly access application tables.
 The API is the sole application database accessor.
 
 User isolation is enforced in ASP.NET Core using the authenticated
-Supabase user ID.
+Neon user ID.
 
 Adding RLS would introduce a second authorization mechanism that must
 remain synchronized with backend rules.
 
-If direct browser-to-Supabase application-data access is introduced in
+If direct browser-to-Neon application-data access is introduced in
 the future, this decision must be revisited and RLS would become a
 required security consideration.
 
 12. Database Access
 
-The API accesses Supabase PostgreSQL using EF Core + Npgsql.
+The API accesses Neon PostgreSQL using EF Core + Npgsql.
 
 Database credentials are server-side secrets.
 
@@ -528,13 +529,13 @@ Rules:
 
 Application tables are created/changed through EF Core migrations.
 
-Do not manually edit application tables in the Supabase dashboard.
+Do not manually edit application tables in the Neon console.
 
-Do not use Supabase CLI database migrations for the application
+Do not use any other database migrations for the application
 schema alongside EF migrations.
 
-Supabase-managed authentication schemas such as auth.* remain
-managed by Supabase and are not modified by application EF
+Neon-managed authentication schemas such as neon_auth.* remain
+managed by Neon and are not modified by application EF
 migrations.
 
 Migrations are committed to source control.
@@ -707,7 +708,7 @@ entry.
 
 Feature 013 private Storage boundary
 
-Use one private Supabase Storage bucket named game-covers per environment.
+Use one private Neon Object Storage bucket named game-covers per environment.
 Api owns multipart transport, early JWT/usable-sub authentication, HTTP contracts,
 configuration, typed HttpClient Storage adapter, concrete image decoder and cleanup
 BackgroundService host. Core owns Library authorization, quota, lifecycle,
@@ -740,7 +741,7 @@ Uploads default disabled. Missing configuration must not prevent startup or
 external-URL CRUD/search. Validate the trusted Storage base without userinfo/query/
 fragment, require production HTTPS, and do not follow provider redirects or forward
 credentials across them. Explicit Development/Test-only literal-loopback HTTP may
-support local Supabase; it is invalid in Production or for other hosts. Verify
+support a local storage fixture; it is invalid in Production or for other hosts. Verify
 bucket privacy/effective permissions before enabling; misconfiguration fails
 managed operations safely with operator alert, never a public-URL fallback.
 
@@ -1074,7 +1075,7 @@ Run against real PostgreSQL semantics.
 
 Use:
 
-Local Supabase/PostgreSQL, or
+Local PostgreSQL, or
 
 Docker PostgreSQL.
 
@@ -1133,14 +1134,13 @@ Angular dev server.
 
 ASP.NET Core API.
 
-Local Supabase stack where practical, providing PostgreSQL + Auth and isolated
+Local PostgreSQL, plus a development Neon branch for Auth and isolated
 private Storage for opt-in Feature 013 contract verification.
 
-Supabase CLI may be used to start the local Supabase services through
-Docker.
+PostgreSQL may run in Docker. Local login uses a development Neon branch.
 
-The API connects to local PostgreSQL and validates local Supabase-issued
-JWTs.
+The API connects to local PostgreSQL and validates the development
+branch's JWTs.
 
 The project foundation specification must document the exact startup
 commands and required environment variables.
@@ -1160,8 +1160,7 @@ frontend and API origins.
 Secrets are never committed to source control.
 
 Frontend configuration may contain only values intended to be public,
-such as the Supabase project URL and publishable/anon key as appropriate
-for Supabase client authentication.
+such as the API base URL and the Neon Auth URL.
 
 Privileged database credentials, service-role credentials and
 server-only secrets remain backend/deployment secrets. External provider
@@ -1180,8 +1179,8 @@ the ASP.NET Core API. This integration follows the normal application boundary:
 Angular PWA -> Game Library API -> Steam Web API.
 
 Steam OpenID browser redirects are allowed only to verify that the user controls a
-SteamID64 during explicit link flow. Steam OpenID does not replace Supabase Auth;
-all application endpoints still require normal Supabase JWT bearer authentication
+SteamID64 during explicit link flow. Steam OpenID does not replace Neon Auth;
+all application endpoints still require normal Neon JWT bearer authentication
 except the dedicated Steam redirect/callback endpoints protected by one-time link
 state.
 
@@ -1211,7 +1210,7 @@ real Steam OpenID or Steam Web API services.
 
 30. Deployment
 
-The MVP assumes managed Supabase hosting is acceptable.
+The MVP assumes managed Neon hosting is acceptable.
 
 Runtime components:
 
@@ -1219,7 +1218,7 @@ Static Angular PWA hosting.
 
 One ASP.NET Core API.
 
-Supabase managed Auth + PostgreSQL + private Storage for Feature 013.
+Neon managed Auth + PostgreSQL + private Storage for Feature 013.
 
 The frontend and API may be hosted on separate origins.
 
@@ -1260,7 +1259,7 @@ provisioning and other unexecuted release gates remain pending.
 
 No Kubernetes or distributed platform is required.
 
-If Supabase managed hosting is later rejected, PostgreSQL/Auth hosting
+If Neon managed hosting is later rejected, PostgreSQL/Auth hosting
 can be reconsidered without changing the approved domain model.
 
 31. Explicitly Rejected for MVP
@@ -1310,7 +1309,7 @@ Direct Angular access to external image-search providers or provider credentials
 
 Direct Angular access to Steam Web API endpoints or Steam Web API credentials.
 
-Using Steam as the Game Library login provider instead of Supabase Auth.
+Using Steam as the Game Library login provider instead of Neon Auth.
 
 Storing Steam passwords, Steam session cookies or Steam access tokens.
 
@@ -1379,11 +1378,11 @@ Angular PWA.
 
 ASP.NET Core API remains the application/domain boundary.
 
-Supabase Auth.
+Neon Auth.
 
-Supabase PostgreSQL.
+Neon PostgreSQL.
 
-Private Supabase Storage for Feature 013 under sections 21/30, with per-request
+Private Neon Object Storage for Feature 013 under sections 21/30, with per-request
 JWT + Library-authorized API byte delivery and no signed URLs or persistent cache.
 
 JWT bearer authentication.

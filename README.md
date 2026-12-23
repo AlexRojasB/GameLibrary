@@ -1,12 +1,13 @@
 # Game Library
 
 Personal game library web application. Angular PWA frontend and ASP.NET Core Web API,
-with PostgreSQL and Supabase Auth. The approved private-QA topology uses Neon for
-application PostgreSQL; this does not change the base production architecture decision.
+with PostgreSQL, login and private cover storage on Neon
+([spec 038](specs/038-neon-auth-and-covers/spec.md)). QA still runs the previous Supabase
+login until the [move](docs/deployment/neon-auth-cutover.md) is approved.
 
 ## Status
 
-Feature 011 preserves existing Steam links, explicit library preview/import and unlink. Legacy linking is retired; the replacement OpenID v2 API and Angular confirmation are implemented behind hard-false normal readiness, not activated. Features 001–010 are preserved, including Supabase auth/JWT validation, platform management, VideoGame/BoardGame CRUD, Library browse/search/filter/sort, Random Picker result states/history semantics, Play Shelf UX/PWA/E2E, Play Log, domain invariants, cross-user isolation, and cover image search assistance.
+Feature 011 preserves existing Steam links, explicit library preview/import and unlink. Legacy linking is retired; the replacement OpenID v2 API and Angular confirmation are implemented behind hard-false normal readiness, not activated. Features 001–010 are preserved, including auth/JWT validation, platform management, VideoGame/BoardGame CRUD, Library browse/search/filter/sort, Random Picker result states/history semantics, Play Shelf UX/PWA/E2E, Play Log, domain invariants, cross-user isolation, and cover image search assistance.
 
 Feature 013 is **not releasable**. Angular Phase 2 implementation and automated
 verification are complete: explicit `coverUpdate` saves, local camera/file editing,
@@ -72,10 +73,9 @@ Version-selection policy: stable, supported versions available at implementation
 | xUnit | 2.9.3 | backend integration tests |
 | Microsoft.AspNetCore.Mvc.Testing | 10.0.11 | backend integration tests |
 | Microsoft.AspNetCore.Authentication.JwtBearer | 10.0.11 | backend JWT bearer validation (`GameLibrary.Api.csproj`) |
-| @supabase/supabase-js | 2.112.3 | frontend Supabase auth SDK (`src/frontend/package.json`) |
+| BouncyCastle.Cryptography | 2.7.0 | Ed25519 token signatures (`GameLibrary.Api.csproj`) |
 | @playwright/test | 1.62.1 | frontend E2E runner (`src/frontend/package.json`) |
-| Supabase CLI | current stable | install: `winget install supabase.cli` (or `npm i -g supabase`) |
-| Docker Desktop | current stable | required by the local Supabase stack |
+| Docker Desktop | current stable | runs local PostgreSQL |
 
 ## Prerequisites
 
@@ -84,10 +84,9 @@ Version-selection policy: stable, supported versions available at implementation
 - Angular CLI (installed per-project via npm; no global install required)
 - .NET SDK (LTS)
 - `dotnet-ef` global tool: `dotnet tool install --global dotnet-ef`
-- Docker Desktop (for the local Supabase stack)
-- Supabase CLI
+- Docker Desktop (for local PostgreSQL)
 
-PostgreSQL itself is provided by the local Supabase stack through Docker; no separate PostgreSQL installation is required for local development.
+PostgreSQL itself is provided through Docker; no separate PostgreSQL installation is required for local development.
 
 ## Install
 
@@ -133,7 +132,7 @@ dotnet user-secrets set "ConnectionStrings:Default" "<connection-string>" --proj
 $env:ConnectionStrings__Default = "<connection-string>"
 ```
 
-Set `ConnectionStrings:Test` for the integration test database (for example `game_library_test` on the local Supabase instance, or a Docker PostgreSQL):
+Set `ConnectionStrings:Test` for the integration test database (for example `game_library_test` on local PostgreSQL):
 
 ```
 dotnet user-secrets set "ConnectionStrings:Test" "<connection-string>" --project src/backend/GameLibrary.Api
@@ -197,69 +196,32 @@ SafeSearch is always sent to Brave as `strict` by backend code. There is no fron
 
 ## Authentication (Feature 002)
 
-Supabase Auth is the identity provider. `supabase-js` handles registration, login, logout, session persistence, and token refresh in the browser; the application does not re-implement any of those. The backend validates Supabase-issued access tokens with ASP.NET Core JWT bearer authentication using standards-based OpenID Connect metadata/JWKS discovery, so **no backend Supabase secret is required**.
-
-### Supabase "Confirm email" setting
-
-The current Supabase project (`iramzxpjbnldhebykzhx`) has **email confirmation required** (`mailer_autoconfirm: false`). Consequences:
-
-- `signUp` returns a user **without a session**; the register view shows a "check your email to confirm your address" notice.
-- Login is gated on email confirmation.
-- This feature defines both behaviors (immediate session vs. confirmation notice) and does not reconfigure the Supabase project.
+Neon Auth is the identity provider. The browser calls `/api/auth/*` on the app's own origin, and `src/frontend/api/auth.mjs` (a Vercel function) forwards the allowed operations to Neon. The session lives in an HttpOnly cookie. The API validates Neon's short-lived EdDSA tokens against the branch's JWKS, so **no backend auth secret is required**. See [spec 038](specs/038-neon-auth-and-covers/spec.md).
 
 ### Frontend configuration
 
-Public values in `src/environments/environment.development.ts`:
+`ng serve` forwards `/api/auth` through `proxy.conf.mjs`. Set `NEON_AUTH_BASE_URL` to the Auth URL of a development Neon branch that allows localhost, and never to the QA branch. `apiBaseUrl` stays in `src/environments/`.
 
-| Key | Value |
-| --- | --- |
-| `apiBaseUrl` | `http://localhost:5218` |
-| `supabaseUrl` | `https://iramzxpjbnldhebykzhx.supabase.co` |
-| `supabaseKey` | `sb_publishable_4JUAkR-M60jBHyXjE5YMyg_3LU-z2xM` (project publishable key; public) |
-
-The default `src/environments/environment.ts` uses empty placeholders for `supabaseUrl`/`supabaseKey` (production). No secret value appears in committed files.
-
-The `SUPABASE_CLIENT` injection token (registered in `app.config.ts`) creates the client from these values. `core/auth/` holds the auth infrastructure: `AuthService` (signal-based state, session restoration via `getSession()` + `onAuthStateChange`, normalized errors), the route guards, and the API token interceptor. The interceptor attaches `Authorization: Bearer <access-token>` only to requests whose origin matches the configured API base URL (an `API_BASE_URL` injection token defaulting to `environment.apiBaseUrl`), and only when a session exists.
+`core/auth/` holds `AuthClient` (the HTTP calls), `AuthService` (signal-based state and token renewal), the route guards and the API token interceptor. The interceptor attaches `Authorization: Bearer <access-token>` only to requests whose origin matches the configured API base URL, and only when a session exists.
 
 Routes: `''` (protected home), `login` and `register` (guest-only), `health` (anonymous, retained from Feature 001), `library` (protected, Feature 006), `random-picker` (protected, Feature 007), `play-log` (protected, Feature 009), `manage` (protected Feature 008 hub), `platforms` (protected, Feature 003), `video-games` (protected, Feature 004), and `board-games` (protected, Feature 005). The shell owns account/logout UI; normal UI does not display the raw authenticated user id.
 
 ### Backend JWT configuration
 
-The committed `Authentication:Schemes:Bearer` section (`appsettings.json` and the `appsettings.Development.example.json` template) is non-secret:
-
-```json
-"Authentication": {
-  "Schemes": {
-    "Bearer": {
-      "MetadataAddress": "https://iramzxpjbnldhebykzhx.supabase.co/auth/v1/.well-known/openid-configuration",
-      "TokenValidationParameters": {
-        "ValidAudiences": ["authenticated"]
-      }
-    }
-  }
-}
-```
-
-`Program.cs` additionally sets `MapInboundClaims = false` (so `sub` is read unchanged), applies `ValidAudiences` in code from the config section (the framework's options config reads `ValidAudiences` at the scheme level, so the value is bound explicitly in code), and sets `ValidAlgorithms = [ES256, RS256]`. Signature validation uses the Supabase JWKS discovered from metadata; `GET /health` remains anonymous.
-
-**Production deployment must override `Authentication:Schemes:Bearer`** (the `MetadataAddress` and any environment-specific issuer/audience values) with the production Supabase project's OpenID Connect metadata URL before deploying. The development values target the current `iramzxpjbnldhebykzhx` project only.
+Set `Authentication:NeonAuthBaseUrl` to the same Auth URL (not secret). It is required: the API stops at startup without it. `Program.cs` sets `MapInboundClaims = false` (so `sub` is read unchanged) and accepts only `EdDSA` tokens whose issuer and audience are the Auth URL's origin. `GET /health` remains anonymous.
 
 ### Verification
 
 - `GET /auth/me` without an `Authorization` header → `401` with a `WWW-Authenticate: Bearer` challenge.
-- `GET /auth/me` with a valid Supabase access token → `200 {"userId":"<sub>"}`.
+- `GET /auth/me` with a valid Neon Auth access token → `200 {"userId":"<sub>"}`.
 - Backend integration tests cover authorization behavior (offline, using a test-only symmetric signing key) and the production JWT configuration; the auth tests need no database.
 - Frontend tests cover the `AuthService`, guards, interceptor, and login/register/home views (`ng test --watch=false`).
 
 **End-to-end manual register/login verification is deferred to Feature 8 (PWA polish and MVP end-to-end verification)**, consistent with the approved delivery order. Automated backend and frontend tests cover the authentication behavior.
 
-### Docker/local-Supabase alternative
-
-If a local Supabase stack is used instead (machines with Docker), the Angular `supabaseUrl`/`supabaseKey` come from `supabase status` local credentials, the backend `MetadataAddress` points at `http://127.0.0.1:54321/auth/v1/.well-known/openid-configuration` with `RequireHttpsMetadata = false` for local HTTP, and the audience/issuer semantics stay the same. Not required for the current environment.
-
 ## Platform Management (Feature 003)
 
-Authenticated users manage their personal video-game platforms (the only platform data for now: a required name, trimmed, at most 100 characters). Every operation is scoped to the authenticated Supabase `sub` (stored as opaque `text` on `libraries.user_id`); the API never accepts a user/owner ID from the request. All rules live in `GameLibrary.Core` (`PlatformService`) and are authoritative; the API maps failures to problem-details responses.
+Authenticated users manage their personal video-game platforms (the only platform data for now: a required name, trimmed, at most 100 characters). Every operation is scoped to the authenticated token `sub` (stored as opaque `text` on `libraries.user_id`); the API never accepts a user/owner ID from the request. All rules live in `GameLibrary.Core` (`PlatformService`) and are authoritative; the API maps failures to problem-details responses.
 
 Endpoints (all `[Authorize]`):
 
@@ -281,7 +243,7 @@ Frontend: a protected `/platforms` route (`features/platforms/`) lists platforms
 
 ## VideoGame Management (Feature 004)
 
-Authenticated users manage personal video games (`VideoGame` type only for the MVP): name, optional cover image URL, acquisition status, Platforms, Genres, game status, progress, rating, and notes. Every operation is scoped to the authenticated Supabase `sub`; the API never accepts a user/owner ID from the request. Domain rules live in `GameLibrary.Core` (`VideoGameRules`/`VideoGameService`) and are authoritative; the API maps failures to problem-details responses.
+Authenticated users manage personal video games (`VideoGame` type only for the MVP): name, optional cover image URL, acquisition status, Platforms, Genres, game status, progress, rating, and notes. Every operation is scoped to the authenticated token `sub`; the API never accepts a user/owner ID from the request. Domain rules live in `GameLibrary.Core` (`VideoGameRules`/`VideoGameService`) and are authoritative; the API maps failures to problem-details responses.
 
 Endpoints (all `[Authorize]`):
 
@@ -309,7 +271,7 @@ Frontend: a protected `/video-games` route (`features/games/`) lists video games
 
 ## BoardGame Management (Feature 005)
 
-Authenticated users manage personal board games (`BoardGame` type only): name, required player counts (`minimumPlayers` ≥ 1, `maximumPlayers` ≥ `minimumPlayers`), optional approximate duration (positive integer minutes), optional interaction type (`Cooperative`/`Competitive`), acquisition status, rating, notes, and cover image URL. Every operation is scoped to the authenticated Supabase `sub`; the API never accepts a user/owner ID from the request. Domain rules live in `GameLibrary.Core` (`BoardGameRules`/`BoardGameService`) and are authoritative; the API maps failures to problem-details responses.
+Authenticated users manage personal board games (`BoardGame` type only): name, required player counts (`minimumPlayers` ≥ 1, `maximumPlayers` ≥ `minimumPlayers`), optional approximate duration (positive integer minutes), optional interaction type (`Cooperative`/`Competitive`), acquisition status, rating, notes, and cover image URL. Every operation is scoped to the authenticated token `sub`; the API never accepts a user/owner ID from the request. Domain rules live in `GameLibrary.Core` (`BoardGameRules`/`BoardGameService`) and are authoritative; the API maps failures to problem-details responses.
 
 Endpoints (all `[Authorize]`):
 
@@ -335,7 +297,7 @@ Frontend: a protected `/board-games` route (`features/games/board-games/`) lists
 
 ## Library Browse / Search / Filter / Sort (Feature 006)
 
-`GET /library` is a read-only, authenticated endpoint returning one JSON array of unified library items. The API accepts no user, owner, or library ID; ownership is always derived from the validated Supabase `sub`. A user with no Library receives `200 []`, and reads never create a `libraries` row.
+`GET /library` is a read-only, authenticated endpoint returning one JSON array of unified library items. The API accepts no user, owner, or library ID; ownership is always derived from the validated token `sub`. A user with no Library receives `200 []`, and reads never create a `libraries` row.
 
 Query parameters:
 
@@ -358,7 +320,7 @@ Frontend: the protected `/library` route renders the unified card list, loading/
 
 ## Random Picker (Feature 007)
 
-`POST /random-picker/pick` is an authenticated endpoint that returns one Random Picker outcome for the caller's private Library. The API accepts no user, owner, or library ID; ownership is always derived from the validated Supabase `sub`. Reads do not create a Library row.
+`POST /random-picker/pick` is an authenticated endpoint that returns one Random Picker outcome for the caller's private Library. The API accepts no user, owner, or library ID; ownership is always derived from the validated token `sub`. Reads do not create a Library row.
 
 Request body fields include `mode`, `shownLibraryEntryIds`, and the filters available for the selected mode. Modes and filters:
 
@@ -379,7 +341,7 @@ The PWA remains static/app-shell only. `ngsw-config.json` caches application ass
 Feature 008 adds a deterministic E2E mode for Playwright only:
 
 - Backend activation requires `E2E__Auth__Enabled=true` and a non-Production ASP.NET Core environment. If the API runs in `Production`, the E2E controller is inactive even if the flag is set.
-- E2E JWTs use a deterministic symmetric test key, issuer `https://test-issuer.example/auth/v1`, audience `authenticated`, and Supabase-style `sub` `00000000-0000-0000-0000-000000000008` by default.
+- E2E JWTs use a deterministic symmetric test key, issuer `https://test-issuer.example/auth/v1`, audience `authenticated`, and UUID `sub` `00000000-0000-0000-0000-000000000008` by default.
 - `/e2e/auth/session` and `/e2e/reset` are test helpers only. They are not production auth, not a header-only bypass, and not active unless the explicit E2E switch is enabled outside Production.
 - `/e2e/reset` applies EF migrations, clears only application tables in the isolated `ConnectionStrings:E2E` database, preserves the immutable genre catalog, and seeds one VideoGame plus one BoardGame for the deterministic E2E user.
 - The Angular E2E build uses `src/environments/environment.e2e.ts`; guards and the API token interceptor are still used.
@@ -430,7 +392,7 @@ The route ID identifies the Play Log entry. Update never accepts or changes `gam
 
 Behavior:
 
-- The backend derives ownership only from the validated Supabase JWT `sub`.
+- The backend derives ownership only from the validated JWT `sub`.
 - New play logs can be created only for caller-owned `Owned` VideoGames or BoardGames.
 - Caller-owned Wishlist or Interested games return `400` with `Only owned games can be logged.`.
 - Unknown, deleted, or another user's `gameId` returns `404` without leaking existence.
@@ -685,4 +647,4 @@ ng build
 - Backend unit tests (`tests/backend/GameLibrary.Core.Tests`) cover the domain/application rules (`VideoGameRules`, `BoardGameRules`, `LibraryFilterRules`, `RandomPickerRules`, `PlayLogRules`, `CoverImageSearchRules`, and `SteamIntegrationRules`). Platform, VideoGame, BoardGame, Library, Random Picker, Play Log, Cover Image Search, and Steam integration tests run against real PostgreSQL via `ConnectionStrings:Test` and include two-user isolation, duplicate/lifecycle behavior, acquisition transitions, cross-type safety, relational CHECK backstops, literal search semantics, library filter/sort behavior, Random Picker eligibility/result states/shown-history exclusion, Play Log caller scoping, Owned-only logging, cascade deletion, cover-search auth/validation/provider substitution/rate limiting/no-mutation behavior, Steam link/preview/import endpoint behavior, and schema assertions. `DatabaseMigrationTests` asserts the `public` schema contains exactly `__EFMigrationsHistory`, `libraries`, `platforms`, `games`, `library_entries`, `genres`, `game_genres`, `game_platforms`, `play_log_entries`, `steam_accounts`, and `steam_link_requests` (order-independent).
 - Angular's service worker is active in production builds only; local `ng serve` verification of the PWA relies on `ng build` output.
 - No secrets are committed. Local secret-bearing files (`appsettings.Development.json`, `.env`, `.env.*`) are gitignored; committed configuration contains placeholders only.
-- Authentication adds `@supabase/supabase-js` and `Microsoft.AspNetCore.Authentication.JwtBearer`; the Angular initial-bundle budget warning was raised from 500 kB to 700 kB to accommodate `supabase-js` (the error budget stays 1 MB).
+- Authentication adds `Microsoft.AspNetCore.Authentication.JwtBearer` and `BouncyCastle.Cryptography`; .NET has no built-in Ed25519.

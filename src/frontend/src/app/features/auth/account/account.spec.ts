@@ -3,22 +3,18 @@ import { provideRouter } from '@angular/router';
 
 import { Account } from './account';
 import { AuthService } from '../../../core/auth/auth.service';
-import { SUPABASE_CLIENT } from '../../../core/auth/supabase-client';
-import { createMockSupabase, createTestSession } from '../../../core/auth/testing/supabase-client.mock';
+import { AUTH_CLIENT, AuthRequestError } from '../../../core/auth/auth-client';
+import { createMockAuthClient, createTestSession } from '../../../core/auth/testing/auth-client.mock';
 
 describe('Account (GL-08 change password)', () => {
   let fixture: ComponentFixture<Account>;
-  let mock: ReturnType<typeof createMockSupabase>;
+  let mock: ReturnType<typeof createMockAuthClient>;
 
   async function setup(): Promise<void> {
-    const session = createTestSession();
-    mock = createMockSupabase(session);
-    mock.auth.signInWithPassword.mockResolvedValue({ data: { session, user: session.user }, error: null });
-    mock.auth.updateUser.mockResolvedValue({ data: { user: session.user }, error: null });
-    mock.auth.signOut.mockResolvedValue({ error: null });
+    mock = createMockAuthClient(createTestSession());
     TestBed.configureTestingModule({
       imports: [Account],
-      providers: [provideRouter([]), { provide: SUPABASE_CLIENT, useValue: mock.client }],
+      providers: [provideRouter([]), { provide: AUTH_CLIENT, useValue: mock.client }],
     });
     await TestBed.inject(AuthService).initialize();
     fixture = TestBed.createComponent(Account);
@@ -54,14 +50,14 @@ describe('Account (GL-08 change password)', () => {
     expect(input('account-current-password').type).toBe('password');
   });
 
-  it('validates required, minimum length, confirmation and a different password without calling Supabase', async () => {
+  it('validates required, minimum length, confirmation and a different password without calling the service', async () => {
     await setup();
     await submit();
     expect(el().textContent).toContain('Enter your current password.');
 
     fill('old-secret', 'short', 'short');
     await submit();
-    expect(el().textContent).toContain('New password must be at least 6 characters.');
+    expect(el().textContent).toContain('New password must be at least 8 characters.');
 
     fill('old-secret', 'new-secret', 'other-secret');
     await submit();
@@ -71,8 +67,7 @@ describe('Account (GL-08 change password)', () => {
     await submit();
     expect(el().textContent).toContain('New password must be different from your current password.');
 
-    expect(mock.auth.signInWithPassword).not.toHaveBeenCalled();
-    expect(mock.auth.updateUser).not.toHaveBeenCalled();
+    expect(mock.auth.changePassword).not.toHaveBeenCalled();
   });
 
   it('changes the password, clears the form and confirms other devices were signed out', async () => {
@@ -80,7 +75,7 @@ describe('Account (GL-08 change password)', () => {
     fill('old-secret', 'new-secret', 'new-secret');
     await submit();
 
-    expect(mock.auth.updateUser).toHaveBeenCalledTimes(1);
+    expect(mock.auth.changePassword).toHaveBeenCalledTimes(1);
     expect(el().querySelector('[role="status"]')?.textContent).toContain('Password updated. Other devices were signed out.');
     expect(input('account-current-password').value).toBe('');
     expect(input('account-new-password').value).toBe('');
@@ -89,20 +84,19 @@ describe('Account (GL-08 change password)', () => {
 
   it('shows a safe error and clears only the current password when it is wrong', async () => {
     await setup();
-    mock.auth.signInWithPassword.mockResolvedValue({ data: { session: null, user: null }, error: { message: 'Invalid login credentials' } });
+    mock.auth.changePassword.mockRejectedValue(new AuthRequestError(400, 'INVALID_PASSWORD'));
     fill('wrong-secret', 'new-secret', 'new-secret');
     await submit();
 
     expect(el().querySelector('[role="alert"]')?.textContent).toContain('Current password is incorrect.');
     expect(input('account-current-password').value).toBe('');
     expect(input('account-new-password').value).toBe('new-secret');
-    expect(mock.auth.updateUser).not.toHaveBeenCalled();
   });
 
   it('blocks duplicate submissions while updating', async () => {
     await setup();
-    let resolve!: (value: unknown) => void;
-    mock.auth.updateUser.mockReturnValue(new Promise((r) => { resolve = r; }));
+    let resolve!: () => void;
+    mock.auth.changePassword.mockReturnValue(new Promise((r) => { resolve = r; }));
     fill('old-secret', 'new-secret', 'new-secret');
     const button = el().querySelector('button[type="submit"]') as HTMLButtonElement;
     button.click();
@@ -110,9 +104,8 @@ describe('Account (GL-08 change password)', () => {
     await Promise.resolve();
     fixture.detectChanges();
     button.click();
-    resolve({ data: { user: createTestSession().user }, error: null });
+    resolve();
     await fixture.whenStable();
-    expect(mock.auth.signInWithPassword).toHaveBeenCalledTimes(1);
-    expect(mock.auth.updateUser).toHaveBeenCalledTimes(1);
+    expect(mock.auth.changePassword).toHaveBeenCalledTimes(1);
   });
 });

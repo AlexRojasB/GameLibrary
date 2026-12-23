@@ -4,8 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { SUPABASE_CLIENT } from '../../../core/auth/supabase-client';
-import { createMockSupabase, createTestSession } from '../../../core/auth/testing/supabase-client.mock';
+import { AUTH_CLIENT } from '../../../core/auth/auth-client';
+import { createMockAuthClient, createTestSession } from '../../../core/auth/testing/auth-client.mock';
 import { apiTokenInterceptor } from '../../../core/auth/token.interceptor';
 import { environment } from '../../../../environments/environment';
 import { SteamLinkBrowser, SteamLinkHandle, steamLinkStorageKey, trustedSteamUrl, validLinkHandle } from './steam-link-browser';
@@ -28,7 +28,7 @@ class BrowserFixture {
 
 describe('Steam v2 trusted tab flow', () => {
   let auth: AuthService;
-  let mock: ReturnType<typeof createMockSupabase>;
+  let mock: ReturnType<typeof createMockAuthClient>;
   let browser: BrowserFixture;
   let flow: SteamLinkFlow;
   let http: HttpTestingController;
@@ -36,9 +36,9 @@ describe('Steam v2 trusted tab flow', () => {
   const handle = (): SteamLinkHandle => ({ transactionId: id, initiatingUserId: session.user.id, expiresAt: expires() });
 
   beforeEach(async () => {
-    mock = createMockSupabase(session); browser = new BrowserFixture();
+    mock = createMockAuthClient(session); browser = new BrowserFixture();
     TestBed.configureTestingModule({ providers: [provideHttpClient(withInterceptors([apiTokenInterceptor])), provideHttpClientTesting(), provideRouter([]),
-      { provide: SUPABASE_CLIENT, useValue: mock.client }, { provide: SteamLinkBrowser, useValue: browser }] });
+      { provide: AUTH_CLIENT, useValue: mock.client }, { provide: SteamLinkBrowser, useValue: browser }] });
     auth = TestBed.inject(AuthService); await auth.initialize();
     flow = TestBed.inject(SteamLinkFlow); await Promise.resolve();
     http = TestBed.inject(HttpTestingController);
@@ -90,8 +90,8 @@ describe('Steam v2 trusted tab flow', () => {
     if (operation === 'confirm') { stage(); flow.confirm(); }
     const request = http.expectOne(root + (operation === 'create' ? 'requests' : operation));
     const generation = auth.generation();
-    mock.emit('SIGNED_IN', createTestSession({ user: { ...session.user, id: 'user-2' } }));
-    mock.emit('SIGNED_IN', session);
+    mock.emit(createTestSession({ user: { ...session.user, id: 'user-2' } }));
+    mock.emit(session);
     expect(auth.generation()).toBe(generation + 2);
     request.flush(operation === 'create' ? { protocolVersion: 2, transactionId: id, authorizationUrl: url, expiresAt: expires() }
       : operation === 'review' ? { state: 'AwaitingConfirmation', steamId64: steamId, expiresAt: expires() }
@@ -102,7 +102,7 @@ describe('Steam v2 trusted tab flow', () => {
 
   it('does not invalidate a same-subject refresh and sends the latest JWT at confirmation', () => {
     stage(); const generation = auth.generation();
-    mock.emit('TOKEN_REFRESHED', createTestSession({ access_token: 'refreshed-access-token' }));
+    mock.emit(createTestSession({ access_token: 'refreshed-access-token' }));
     expect(auth.generation()).toBe(generation); expect(flow.review()?.steamId64).toBe(steamId);
     flow.confirm(); flow.confirm();
     const confirm = http.expectOne(root + 'confirm');
@@ -176,7 +176,7 @@ describe('Steam v2 trusted tab flow', () => {
     expect(fixture.nativeElement.textContent).toContain(session.user.email);
     expect(fixture.nativeElement.textContent).toContain('Confirm linking this Steam account');
     http.expectNone(root + 'confirm');
-    mock.emit('SIGNED_IN', createTestSession({ user: { ...session.user, id: 'other', email: '<img src=x onerror=alert(1)>' } }));
+    mock.emit(createTestSession({ user: { ...session.user, id: 'other', email: '<img src=x onerror=alert(1)>' } }));
     http.expectOne(`${environment.apiBaseUrl}/steam/status`).flush({ enabled: true, linkAvailable: false, linked: false });
     fixture.detectChanges(); expect(fixture.nativeElement.querySelector('img')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain(steamId);

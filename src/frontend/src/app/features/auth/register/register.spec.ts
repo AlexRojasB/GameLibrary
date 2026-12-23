@@ -3,8 +3,8 @@ import { provideRouter, Router } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Register } from './register';
-import { SUPABASE_CLIENT } from '../../../core/auth/supabase-client';
-import { createMockSupabase, createTestSession } from '../../../core/auth/testing/supabase-client.mock';
+import { AUTH_CLIENT, AuthRequestError } from '../../../core/auth/auth-client';
+import { createMockAuthClient, createTestSession } from '../../../core/auth/testing/auth-client.mock';
 
 @Component({ template: '' })
 class DummyComponent {}
@@ -12,9 +12,12 @@ class DummyComponent {}
 describe('Register', () => {
   let fixture: ComponentFixture<Register>;
 
-  function configure(signUpResponse: unknown): Router {
-    const mock = createMockSupabase();
-    mock.auth.signUp.mockResolvedValue(signUpResponse);
+  function configure(outcome: 'unconfirmed' | 'usable' | 'taken'): Router {
+    const mock = createMockAuthClient();
+    mock.auth.signUp.mockImplementation(async () => {
+      if (outcome === 'taken') throw new AuthRequestError(422, 'USER_ALREADY_EXISTS');
+      if (outcome === 'usable') mock.auth.getSession.mockResolvedValue(createTestSession());
+    });
     TestBed.configureTestingModule({
       imports: [Register, DummyComponent],
       providers: [
@@ -22,7 +25,7 @@ describe('Register', () => {
           { path: 'register', component: Register },
           { path: '', component: DummyComponent },
         ]),
-        { provide: SUPABASE_CLIENT, useValue: mock.client },
+        { provide: AUTH_CLIENT, useValue: mock.client },
       ],
     });
     fixture = TestBed.createComponent(Register);
@@ -45,10 +48,7 @@ describe('Register', () => {
   }
 
   it('shows a confirmation notice when email confirmation is required', async () => {
-    const router = configure({
-      data: { user: { id: 'user-2', email: 'new@example.com' }, session: null },
-      error: null,
-    });
+    const router = configure('unconfirmed');
     await router.navigateByUrl('/register');
 
     await submit('new@example.com', 'password');
@@ -59,11 +59,7 @@ describe('Register', () => {
   });
 
   it('authenticates and navigates home when the session is immediately usable', async () => {
-    const session = createTestSession();
-    const router = configure({
-      data: { user: session.user, session },
-      error: null,
-    });
+    const router = configure('usable');
     await router.navigateByUrl('/register');
 
     await submit('new@example.com', 'password');
@@ -72,10 +68,7 @@ describe('Register', () => {
   });
 
   it('shows a normalized error on failed registration', async () => {
-    const router = configure({
-      data: { user: null, session: null },
-      error: { name: 'AuthApiError', message: 'User already registered', status: 400 },
-    });
+    const router = configure('taken');
     await router.navigateByUrl('/register');
 
     await submit('taken@example.com', 'password');

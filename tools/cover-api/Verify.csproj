@@ -14,6 +14,7 @@
     <Using Include="Xunit" />
     <Compile Include="../../tests/backend/GameLibrary.IntegrationTests/CoverHttpTestFactory.cs" Link="CoverHttpTestFactory.cs" />
     <Compile Include="../../tests/backend/GameLibrary.IntegrationTests/TestTokens.cs" Link="TestTokens.cs" />
+    <Compile Include="../../tests/backend/GameLibrary.IntegrationTests/NeonAuthTestEnvironment.cs" Link="NeonAuthTestEnvironment.cs" />
     <Compile Include="../../tests/backend/GameLibrary.IntegrationTests/CoverHttpManualClock.cs" Link="CoverHttpManualClock.cs" />
     <Compile Include="../../tests/backend/GameLibrary.IntegrationTests/CoverHttpTransportTests.cs" Link="CoverHttpTransportTests.cs" />
     <Compile Include="../../tests/backend/GameLibrary.IntegrationTests/CoverImageProcessorTests.cs" Link="CoverImageProcessorTests.cs" />

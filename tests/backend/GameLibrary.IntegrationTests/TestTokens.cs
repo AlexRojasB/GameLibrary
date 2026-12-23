@@ -7,7 +7,7 @@ namespace GameLibrary.IntegrationTests;
 /// <summary>
 /// Test-only JWT constants and token minting for the authorization-behavior tests.
 /// These tests validate against a deterministic symmetric test key and never touch
-/// the production Supabase metadata/JWKS.
+/// the production Neon Auth/JWKS.
 /// </summary>
 internal static class TestTokens
 {

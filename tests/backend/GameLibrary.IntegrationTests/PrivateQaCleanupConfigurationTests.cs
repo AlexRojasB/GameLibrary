@@ -76,13 +76,14 @@ public sealed class PrivateQaCleanupConfigurationTests
     [InlineData("CoverUploads:Enabled", "true")]
     [InlineData("CoverUploads:StorageBaseUrl", "https://storage.invalid/storage/v1")]
     [InlineData("CoverUploads:StorageBaseUrl", " ")]
-    [InlineData("CoverUploads:StorageCredential", "synthetic-never-log-this")]
+    [InlineData("CoverUploads:StorageAccessKeyId", "synthetic-key-id")]
+    [InlineData("CoverUploads:StorageSecretAccessKey", "synthetic-never-log-this")]
     public void Incompatible_opt_out_fails_in_actual_Production_composition_without_IO(string key, string value)
     {
         using var factory = new PrivateQaCleanupFactory(key, value);
         var error = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
         Assert.Contains("cleanup opt-out requires", error.Message);
-        if (key == "CoverUploads:StorageCredential") Assert.DoesNotContain(value, error.Message);
+        if (key == "CoverUploads:StorageSecretAccessKey") Assert.DoesNotContain(value, error.Message);
         Assert.Equal(0, factory.DatabaseCalls);
         Assert.Equal(0, factory.StorageResolutions);
     }
@@ -144,7 +145,7 @@ internal class PrivateQaCleanupFactory(string? extraKey = null, string? extraVal
         builder.UseSetting("PrivateQa:DisableCoverCleanup", "true");
         builder.UseSetting("CoverUploads:Enabled", "false");
         builder.UseSetting("CoverUploads:StorageBaseUrl", "");
-        builder.UseSetting("CoverUploads:StorageCredential", "");
+        builder.UseSetting("CoverUploads:StorageSecretAccessKey", "");
         // Even an accidental true must not activate test JWTs/endpoints in Production.
         builder.UseSetting("E2E:Auth:Enabled", "true");
         builder.UseSetting("E2E:CoverUploads:Enabled", "false");

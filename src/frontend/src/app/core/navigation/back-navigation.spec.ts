@@ -7,8 +7,8 @@ import { filter, firstValueFrom, take } from 'rxjs';
 
 import { authGuard } from '../auth/auth.guard';
 import { AuthService } from '../auth/auth.service';
-import { SUPABASE_CLIENT } from '../auth/supabase-client';
-import { createMockSupabase, createTestSession } from '../auth/testing/supabase-client.mock';
+import { AUTH_CLIENT } from '../auth/auth-client';
+import { createMockAuthClient, createTestSession } from '../auth/testing/auth-client.mock';
 import { BackButton } from '../../shared/back-button/back-button';
 import { BackNavigation } from './back-navigation';
 
@@ -23,12 +23,12 @@ describe('BackNavigation with the real Angular router and browser-entry model', 
   let location: Location;
   let platform: MockPlatformLocation;
   let back: BackNavigation;
-  let mock: ReturnType<typeof createMockSupabase>;
+  let mock: ReturnType<typeof createMockAuthClient>;
   let allow: boolean;
   let fail: boolean;
 
   beforeEach(async () => {
-    mock = createMockSupabase(createTestSession());
+    mock = createMockAuthClient(createTestSession());
     allow = true;
     fail = false;
     const testGuard: CanActivateFn = () => {
@@ -44,7 +44,7 @@ describe('BackNavigation with the real Angular router and browser-entry model', 
           .map(path => ({ path, component: PageStub })),
       ], withRouterConfig({ onSameUrlNavigation: 'reload' })),
       { provide: PlatformLocation, useClass: MockPlatformLocation },
-      { provide: SUPABASE_CLIENT, useValue: mock.client },
+      { provide: AUTH_CLIENT, useValue: mock.client },
     ] });
     router = TestBed.inject(Router);
     router.setUpLocationChangeListener();
@@ -258,12 +258,12 @@ describe('BackNavigation with the real Angular router and browser-entry model', 
   it('resets on logout/account switch but not token refresh', async () => {
     await router.navigateByUrl('/library');
     await router.navigateByUrl('/platforms');
-    mock.emit('TOKEN_REFRESHED', createTestSession({ access_token: 'fresh-synthetic' }));
+    mock.emit(createTestSession({ access_token: 'fresh-synthetic' }));
     expect(back.label('/manage')).toBe('Back to Library');
     const user = createTestSession().user;
-    mock.emit('SIGNED_IN', createTestSession({ user: { ...user, id: 'other-user' } }));
+    mock.emit(createTestSession({ user: { ...user, id: 'other-user' } }));
     expect(back.label('/manage')).toBe('Back to Manage');
-    mock.emit('SIGNED_OUT', null);
+    mock.emit(null);
     await traverse(() => back.back('/manage'));
     expect(router.url).toBe('/login');
   });
