@@ -79,6 +79,8 @@
 
 .random-picker__stage {
   display: grid;
+  // The round track scrolls inside this column; an auto column would grow with every game (GL-45).
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   background:
     radial-gradient(circle at top right, color-mix(in srgb, var(--color-accent) 16%, transparent), transparent 18rem),
