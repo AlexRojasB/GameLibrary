@@ -8,7 +8,6 @@ preparation, not instructions to recreate resources, reset credentials or rerun 
 - [Development / immutable QA / main promotion workflow](../development/release-workflow.md)
   records current branch/deployment alignment and proposed CI/approval gates.
 - [Move from Supabase to Neon Auth and Storage](neon-auth-cutover.md) (not executed).
-- [Production release 1.0](../../specs/039-production-release/spec.md) (code prepared, nothing deployed).
 - [Railway logging investigation and local candidate](logging-investigation-2026-11-19.md).
 
 These local documents do not authorize publication, CI/provider settings, a main

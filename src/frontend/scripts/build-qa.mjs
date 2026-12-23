@@ -21,9 +21,7 @@ function httpsOrigin(value, name) {
 }
 
 export function qaEnvironment(env) {
-  // Production sets API_BASE_URL (deploy-production.yml); the QA project keeps its own name.
-  const name = env.API_BASE_URL ? 'API_BASE_URL' : 'QA_API_BASE_URL';
-  const apiBaseUrl = httpsOrigin(env[name], name);
+  const apiBaseUrl = httpsOrigin(env.QA_API_BASE_URL, 'QA_API_BASE_URL');
   // Checked here so a deployment without it never replaces a working one. It is
   // run-time configuration of api/auth.mjs and stays out of the browser bundle.
   neonAuthBaseUrl(env.NEON_AUTH_BASE_URL);
