@@ -14,7 +14,7 @@ commit** to the existing QA services only:
    when `src/backend/`, `deploy/qa/` or `tools/cover-native/` changed (or `force_backend`).
 3. **backend**: `railway up` to the existing QA service (`a71ae868-…`), using the
    service's own settings (Dockerfile path, variables, sealed secrets). Then it waits
-   for `/health`.
+   for `/health/ready`, which also checks the database.
 4. **frontend**: `vercel deploy --prod --skip-domain` to the existing QA project, then
    promotes only the `game-library-qa-web.vercel.app` alias. It checks the served bundle
    (QA API origin, no Supabase client, `/api/auth` answers, cache headers) and rolls the alias

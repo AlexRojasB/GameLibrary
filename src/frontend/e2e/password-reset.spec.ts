@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext } from '@playwright/test';
 
 import { expectValidSession, mockAuthenticatedNavigation, primary, signIn, watchLoginActivations, expectNoLoginActivation } from './fixtures/authenticated-navigation';
+import { expectTouchTarget } from './touch-target';
 
 // Same-origin boundary fixture: the application uses its real auth client. No email
 // or hosted call is made.
@@ -84,9 +85,7 @@ test('updates the password once from an emailed link, keeps the signed-in sessio
   await expect(show.locator('svg line')).toHaveCount(0);
   expect(await show.evaluate(button => button.matches(':focus-visible'))).toBe(true);
   expect(await show.evaluate(button => parseFloat(getComputedStyle(button).outlineWidth))).toBeGreaterThan(0);
-  const box = await show.boundingBox();
-  expect(box!.width).toBeGreaterThanOrEqual(44);
-  expect(box!.height).toBeGreaterThanOrEqual(44);
+  await expectTouchTarget(show);
   await show.press('Enter');
   await expect(password).toHaveAttribute('type', 'text');
   const hide = page.getByRole('button', { name: 'Hide password', exact: true });

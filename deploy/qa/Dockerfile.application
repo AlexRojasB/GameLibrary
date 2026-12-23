@@ -12,8 +12,13 @@ FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:10.0-noble@sha256:de
 WORKDIR /app
 COPY --from=build /published/ ./
 COPY deploy/qa/openssl-tls13.cnf /etc/ssl/openssl.cnf
+# Memory bounds for the 500 MB container (spec 039, GL-24). The GC limit is hexadecimal
+# bytes: 0xC800000 = 200 MiB; the rest is left to native image decoding. MALLOC_ARENA_MAX
+# bounds glibc's per-thread memory pools.
 ENV ASPNETCORE_ENVIRONMENT=Production \
     ASPNETCORE_HTTP_PORTS=10000 \
+    DOTNET_GCHeapHardLimit=0xC800000 \
+    MALLOC_ARENA_MAX=2 \
     CoverUploads__Enabled=false \
     CoverUploads__AllowLocalHttp=false \
     E2E__Auth__Enabled=false \

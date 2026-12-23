@@ -108,13 +108,13 @@ jobs:
           set -euo pipefail
           test -n "$RAILWAY_TOKEN" || { echo "::error::RAILWAY_TOKEN secret (QA project token) is missing"; exit 1; }
           npx --yes "$RAILWAY_CLI" up --ci --service "$RAILWAY_SERVICE_ID" --message "qa ${GITHUB_SHA}"
-      - name: Wait for QA API health
+      - name: Wait for the QA API and its database
         run: |
           for i in $(seq 1 30); do
-            if curl -fsS "$QA_API_URL/health" >/dev/null; then echo "healthy"; exit 0; fi
+            if curl -fsS "$QA_API_URL/health/ready" >/dev/null; then echo "ready"; exit 0; fi
             sleep 10
           done
-          echo "::error::QA API did not become healthy"; exit 1
+          echo "::error::The QA API or its database is not ready"; exit 1
 
   frontend:
     name: deploy frontend (Vercel)
