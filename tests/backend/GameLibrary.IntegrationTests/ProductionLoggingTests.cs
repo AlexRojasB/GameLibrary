@@ -79,6 +79,23 @@ public sealed class ProductionLoggingTests
         Assert.Equal(0, factory.StorageResolutions);
     }
 
+    // AddAuthentication registers Data Protection and its startup key warnings, but JWT bearer
+    // authentication never protects a payload, so lost keys cost nothing. If the API starts using
+    // cookies, sessions or antiforgery, persist the keys and remove the production filter.
+    [Fact]
+    public void Production_hides_Data_Protection_key_warnings_only_while_nothing_uses_those_keys()
+    {
+        using var factory = new LoggingFactory("Production");
+        var keys = factory.Services.GetRequiredService<ILoggerFactory>()
+            .CreateLogger("Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager");
+        Assert.False(keys.IsEnabled(LogLevel.Warning));
+        Assert.True(keys.IsEnabled(LogLevel.Error));
+
+        string[] consumers = ["DataProtection", "Authentication.Cookies", "Antiforgery", "Session", "ViewFeatures"];
+        Assert.DoesNotContain(typeof(Program).Assembly.GetReferencedAssemblies(),
+            assembly => consumers.Any(name => assembly.Name!.Contains(name, StringComparison.Ordinal)));
+    }
+
     private sealed class LoggingFactory(string environment) : PrivateQaCleanupFactory
     {
         public CaptureProvider Capture { get; } = new();
